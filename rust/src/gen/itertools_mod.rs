@@ -93,12 +93,15 @@ pub fn product_coords_i64(sizes: &Vec<i32>, idx: i32) -> Vec<i32> {
     while i > 0 {
         i -= 1;
         let sz: i32 = sizes[i as usize];
-        if sz == 0 {
-            rev.push(0);
-        } else {
-            rev.push((rem % sz));
-            rem /= sz;
-        }
+        let digit: i32 = match sz {
+            0 => 0,
+            _ => (rem % sz),
+        };
+        rem = match sz {
+            0 => rem,
+            _ => (rem / sz),
+        };
+        rev.push(digit);
     }
     let mut out: Vec<i32> = vec![];
     let mut j: i32 = rev.len() as i32;

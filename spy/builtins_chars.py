@@ -33,99 +33,91 @@ def chr_utf8_len(c: UnicodeScalar) -> int:
 
 def utf8_encode_scalar(c: c_int64) -> List[c_int64]:
     out: List[c_int64] = []
+    tier: int = 4
     if c <= 127:
-        out.append(c)
-        return out
+        tier = 1
     else:
         if c <= 2047:
-            out.append(192 + (c // 64))
-            out.append(128 + (c % 64))
-            return out
+            tier = 2
         else:
             if c <= 65535:
-                out.append(224 + (c // 4096))
-                out.append(128 + ((c // 64) % 64))
-                out.append(128 + (c % 64))
-                return out
-            else:
-                out.append(240 + (c // 262144))
-                out.append(128 + ((c // 4096) % 64))
-                out.append(128 + ((c // 64) % 64))
-                out.append(128 + (c % 64))
-                return out
+                tier = 3
+    match tier:
+        1:
+            out.append(c)
+        2:
+            out.append(192 + (c // 64))
+            out.append(128 + (c % 64))
+        3:
+            out.append(224 + (c // 4096))
+            out.append(128 + ((c // 64) % 64))
+            out.append(128 + (c % 64))
+        _:
+            out.append(240 + (c // 262144))
+            out.append(128 + ((c // 4096) % 64))
+            out.append(128 + ((c // 64) % 64))
+            out.append(128 + (c % 64))
+    return out
 
 
 def utf8_to_ord(bs: List[c_int64]) -> c_int64:
     err: c_int64 = 0 - 1
     n: int = len(bs)
-    if n == 1:
-        a0: c_int64 = bs[0]
-        if a0 >= 0 and a0 <= 127:
-            return a0
-        else:
+    match n:
+        1:
+            a0: c_int64 = bs[0]
+            if a0 >= 0 and a0 <= 127:
+                return a0
             return err
-    else:
-        if n == 2:
+        2:
             b0: c_int64 = bs[0]
             b1: c_int64 = bs[1]
             if b0 >= 194 and b0 <= 223 and b1 >= 128 and b1 <= 191:
                 cp2: c_int64 = (b0 - 192) * 64 + (b1 - 128)
                 return cp2
-            else:
-                return err
-        else:
-            if n == 3:
-                c0: c_int64 = bs[0]
-                c1: c_int64 = bs[1]
-                c2: c_int64 = bs[2]
-                if (
-                    c0 >= 224
-                    and c0 <= 239
-                    and c1 >= 128
-                    and c1 <= 191
-                    and c2 >= 128
-                    and c2 <= 191
-                ):
-                    cp3: c_int64 = (c0 - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128)
-                    if cp3 >= 2048:
-                        if cp3 < 55296 or cp3 > 57343:
-                            return cp3
-                        else:
-                            return err
-                    else:
-                        return err
-                else:
-                    return err
-            else:
-                if n == 4:
-                    d0: c_int64 = bs[0]
-                    d1: c_int64 = bs[1]
-                    d2: c_int64 = bs[2]
-                    d3: c_int64 = bs[3]
-                    if (
-                        d0 >= 240
-                        and d0 <= 244
-                        and d1 >= 128
-                        and d1 <= 191
-                        and d2 >= 128
-                        and d2 <= 191
-                        and d3 >= 128
-                        and d3 <= 191
-                    ):
-                        cp4: c_int64 = (
-                            (d0 - 240) * 262144
-                            + (d1 - 128) * 4096
-                            + (d2 - 128) * 64
-                            + (d3 - 128)
-                        )
-                        if cp4 >= 65536 and cp4 <= 1114111:
-                            return cp4
-                        else:
-                            return err
-                    else:
-                        return err
-                else:
-                    return err
+            return err
+        3:
+            c0: c_int64 = bs[0]
+            c1: c_int64 = bs[1]
+            c2: c_int64 = bs[2]
+            if (
+                c0 >= 224
+                and c0 <= 239
+                and c1 >= 128
+                and c1 <= 191
+                and c2 >= 128
+                and c2 <= 191
+            ):
+                cp3: c_int64 = (c0 - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128)
+                if cp3 >= 2048 and (cp3 < 55296 or cp3 > 57343):
+                    return cp3
+            return err
+        4:
+            d0: c_int64 = bs[0]
+            d1: c_int64 = bs[1]
+            d2: c_int64 = bs[2]
+            d3: c_int64 = bs[3]
+            if (
+                d0 >= 240
+                and d0 <= 244
+                and d1 >= 128
+                and d1 <= 191
+                and d2 >= 128
+                and d2 <= 191
+                and d3 >= 128
+                and d3 <= 191
+            ):
+                cp4: c_int64 = (
+                    (d0 - 240) * 262144
+                    + (d1 - 128) * 4096
+                    + (d2 - 128) * 64
+                    + (d3 - 128)
+                )
+                if cp4 >= 65536 and cp4 <= 1114111:
+                    return cp4
+            return err
+        _:
+            return err
 
 
 def hex_digit_lower(d: c_int64) -> c_int64:
@@ -147,13 +139,11 @@ def int_to_base_bytes(n: c_int64, radix: c_int64) -> List[c_int64]:
         out.append(45)
         mag = -n
     out.append(48)
-    if radix == 2:
-        out.append(98)
-    else:
-        if radix == 8:
-            out.append(111)
-        else:
-            out.append(120)
+    base_ch: c_int64 = match radix:
+        2: 98
+        8: 111
+        _: 120
+    out.append(base_ch)
     if mag == 0:
         out.append(48)
         return out
@@ -189,50 +179,40 @@ def ascii_escape_codepoints(cps: List[c_int64]) -> List[c_int64]:
     i: int = 0
     while i < len(cps):
         c: c_int64 = cps[i]
-        if c == 92:
+        esc: c_int64 = match c:
+            '\\': 92
+            '\t': 116
+            '\n': 110
+            13: 114
+            _: 0
+        if esc != 0:
             out.append(92)
-            out.append(92)
+            out.append(esc)
         else:
-            if c == 9:
-                out.append(92)
-                out.append(116)
+            if c >= 32 and c <= 126:
+                out.append(c)
             else:
-                if c == 10:
-                    out.append(92)
-                    out.append(110)
+                hex_tier: int = 3
+                if c >= 0 and c <= 255:
+                    hex_tier = 1
                 else:
-                    if c == 13:
-                        out.append(92)
-                        out.append(114)
-                    else:
-                        if c >= 32 and c <= 126:
-                            out.append(c)
-                        else:
-                            if c >= 0 and c <= 255:
-                                out.append(92)
-                                out.append(120)
-                                hx2: List[c_int64] = hex_padded_digits(c, 2)
-                                j2: int = 0
-                                while j2 < len(hx2):
-                                    out.append(hx2[j2])
-                                    j2 = j2 + 1
-                            else:
-                                if c >= 256 and c <= 65535:
-                                    out.append(92)
-                                    out.append(117)
-                                    hx4: List[c_int64] = hex_padded_digits(c, 4)
-                                    j4: int = 0
-                                    while j4 < len(hx4):
-                                        out.append(hx4[j4])
-                                        j4 = j4 + 1
-                                else:
-                                    out.append(92)
-                                    out.append(85)
-                                    hx8: List[c_int64] = hex_padded_digits(c, 8)
-                                    j8: int = 0
-                                    while j8 < len(hx8):
-                                        out.append(hx8[j8])
-                                        j8 = j8 + 1
+                    if c >= 256 and c <= 65535:
+                        hex_tier = 2
+                esc_ch: c_int64 = match hex_tier:
+                    1: 120
+                    2: 117
+                    _: 85
+                width: int = match hex_tier:
+                    1: 2
+                    2: 4
+                    _: 8
+                out.append(92)
+                out.append(esc_ch)
+                hx: List[c_int64] = hex_padded_digits(c, width)
+                j: int = 0
+                while j < len(hx):
+                    out.append(hx[j])
+                    j = j + 1
         i = i + 1
     return out
 

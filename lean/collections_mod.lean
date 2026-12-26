@@ -58,14 +58,15 @@ def deque_pop_len (cur_len : Nat) (pre : cur_len ≥ 0) : { r : Nat // (r ≥ 0 
                 | decide
                 | grind)⟩);
         return ret
-      let ret : { r : Nat // (r ≥ 0 ∧ r ≤ cur_len) } :=
-        (⟨(cur_len - 1), by
-          (try simp_all) <;>
-            (first
-              | omega
-              | decide
-              | grind)⟩);
-      return ret)
+      else
+        let ret : { r : Nat // (r ≥ 0 ∧ r ≤ cur_len) } :=
+          (⟨(cur_len - 1), by
+            (try simp_all) <;>
+              (first
+                | omega
+                | decide
+                | grind)⟩);
+        return ret)
 
 def deque_is_full (cur_len : Nat) (maxlen : Nat) : Bool :=
   (maxlen > 0 && cur_len ≥ maxlen)

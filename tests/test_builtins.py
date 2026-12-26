@@ -140,6 +140,7 @@ def test_repr(obj):
         "€",
         "😀",
         "line1\nline2\t\\end\r",
+        "red\r\n",
         "it's",
         'say "hi"',
         'it\'s "both"',

@@ -124,27 +124,20 @@ def is_ascii_lower(ch: int) -> bool:
 
 
 def is_word_char(ch: int) -> bool:
-    if is_digit(ch):
-        return True
-    if is_ascii_upper(ch):
-        return True
-    if is_ascii_lower(ch):
-        return True
-    return ch == 95
+    return match ch:
+        '_': True
+        _: is_digit(ch) or is_ascii_upper(ch) or is_ascii_lower(ch)
 
 
 def is_space_char(ch: int) -> bool:
-    if ch == 32:
-        return True
-    if ch == 9:
-        return True
-    if ch == 10:
-        return True
-    if ch == 13:
-        return True
-    if ch == 11:
-        return True
-    return ch == 12
+    return match ch:
+        ' ': True
+        '\t': True
+        '\n': True
+        13: True
+        11: True
+        12: True
+        _: False
 
 
 def is_valid_opcode(op: int) -> bool:
@@ -154,61 +147,60 @@ def is_valid_opcode(op: int) -> bool:
 
 
 def _escape_char_code(ch: int) -> int:
-    if ch == 110:
-        return 10
-    if ch == 114:
-        return 13
-    if ch == 116:
-        return 9
-    if ch == 102:
-        return 12
-    if ch == 118:
-        return 11
-    if ch == 48:
-        return 0
-    return ch
+    return match ch:
+        'n': 10
+        'r': 13
+        't': 9
+        'f': 12
+        'v': 11
+        '0': 0
+        _: ch
 
 
 def _shorthand_tag(ch: int) -> int:
-    if ch == 100:
-        return TOK_DIGIT
-    if ch == 68:
-        return TOK_NDIGIT
-    if ch == 119:
-        return TOK_WORD
-    if ch == 87:
-        return TOK_NWORD
-    if ch == 115:
-        return TOK_SPACE
-    if ch == 83:
-        return TOK_NSPACE
-    return 0
+    return match ch:
+        'd': TOK_DIGIT
+        'D': TOK_NDIGIT
+        'w': TOK_WORD
+        'W': TOK_NWORD
+        's': TOK_SPACE
+        'S': TOK_NSPACE
+        _: 0
 
 
 def _shorthand_cset_kind(ch: int) -> int:
-    if ch == 100:
-        return 1
-    if ch == 68:
-        return 2
-    if ch == 119:
-        return 3
-    if ch == 87:
-        return 4
-    if ch == 115:
-        return 5
-    if ch == 83:
-        return 6
-    return 0
+    return match ch:
+        'd': 1
+        'D': 2
+        'w': 3
+        'W': 4
+        's': 5
+        'S': 6
+        _: 0
 
 
 def _is_quantifier_start(ch: int) -> bool:
-    if ch == 42:
-        return True
-    if ch == 43:
-        return True
-    if ch == 63:
-        return True
-    return ch == 123
+    return match ch:
+        '*': True
+        '+': True
+        '?': True
+        '{': True
+        _: False
+
+
+def _lex_char_kind(c: int) -> int:
+    # 1=escape, 2=class, 3=lparen, 4=rparen, 5=alt, 6=quantifier, 0=atom/lit
+    return match c:
+        '\\': 1
+        '[': 2
+        '(': 3
+        ')': 4
+        '|': 5
+        '*': 6
+        '+': 6
+        '?': 6
+        '{': 6
+        _: 0
 
 
 def _is_atom_tag(tag: int) -> bool:
@@ -216,29 +208,22 @@ def _is_atom_tag(tag: int) -> bool:
 
 
 def _tok_prec(tag: int) -> int:
-    if tag == TOK_ALT:
-        return 1
-    if tag == TOK_CONCAT:
-        return 2
-    return 0
+    return match tag:
+        22: 1
+        23: 2
+        _: 0
 
 
 def _match_cset_item(kind: int, lo: int, hi: int, ch: int) -> bool:
-    if kind == 0:
-        return ch >= lo and ch <= hi
-    if kind == 1:
-        return is_digit(ch)
-    if kind == 2:
-        return not is_digit(ch)
-    if kind == 3:
-        return is_word_char(ch)
-    if kind == 4:
-        return not is_word_char(ch)
-    if kind == 5:
-        return is_space_char(ch)
-    if kind == 6:
-        return not is_space_char(ch)
-    return False
+    return match kind:
+        0: ch >= lo and ch <= hi
+        1: is_digit(ch)
+        2: not is_digit(ch)
+        3: is_word_char(ch)
+        4: not is_word_char(ch)
+        5: is_space_char(ch)
+        6: not is_space_char(ch)
+        _: False
 
 
 def _match_charset(nfa: List[int], cbase: int, start_off: int, byte_len: int, ch: int) -> bool:
@@ -256,27 +241,20 @@ def _match_charset(nfa: List[int], cbase: int, start_off: int, byte_len: int, ch
 
 def _state_matches_char(nfa: List[int], cbase: int, off: int, ch: int) -> bool:
     op: int = nfa[off]
-    if op == OP_LIT:
-        return ch == nfa[off + 1]
-    if op == OP_ANY:
-        return ch != 10
-    if op == OP_CLASS_DIGIT:
-        return is_digit(ch)
-    if op == OP_CLASS_NDIGIT:
-        return not is_digit(ch)
-    if op == OP_CLASS_WORD:
-        return is_word_char(ch)
-    if op == OP_CLASS_NWORD:
-        return not is_word_char(ch)
-    if op == OP_CLASS_SPACE:
-        return is_space_char(ch)
-    if op == OP_CLASS_NSPACE:
-        return not is_space_char(ch)
-    if op == OP_CHARSET:
-        return _match_charset(nfa, cbase, nfa[off + 1], nfa[off + 2], ch)
-    if op == OP_NCHARSET:
-        return not _match_charset(nfa, cbase, nfa[off + 1], nfa[off + 2], ch)
-    return False
+    return match op:
+        1: ch == nfa[off + 1]
+        2: match ch:
+            '\n': False
+            _: True
+        7: is_digit(ch)
+        8: not is_digit(ch)
+        9: is_word_char(ch)
+        10: not is_word_char(ch)
+        11: is_space_char(ch)
+        12: not is_space_char(ch)
+        13: _match_charset(nfa, cbase, nfa[off + 1], nfa[off + 2], ch)
+        14: not _match_charset(nfa, cbase, nfa[off + 1], nfa[off + 2], ch)
+        _: False
 
 
 # ── Phase 1 helpers: char class & brace quantifier parsing ───────
@@ -396,15 +374,12 @@ def _parse_brace_quant(pattern: List[int], start_i: int) -> List[int]:
         return [0, i, 0, 0, 0]
     if pattern[i] != 125:
         return [0, i, 0, 0, 0]
-    if saw_m and saw_n:
-        if max_n < m:
-            return [0, i, 0, 0, 0]
-        return [1, i + 1, m, max_n, 0]
-    if saw_m and not saw_n:
-        return [1, i + 1, m, 0, 1]
-    if not saw_m and saw_n:
-        return [1, i + 1, 0, max_n, 0]
-    return [0, i, 0, 0, 0]
+    mode: int = (2 if saw_m else 0) + (1 if saw_n else 0)
+    return match mode:
+        3: [1, i + 1, m, max_n, 0] if max_n >= m else [0, i, 0, 0, 0]
+        2: [1, i + 1, m, 0, 1]
+        1: [1, i + 1, 0, max_n, 0]
+        _: [0, i, 0, 0, 0]
 
 
 def _build_repeat_slice(
@@ -493,19 +468,28 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
             post.append(a1)
             post.append(a2)
             continue
-        if tag == TOK_STAR or tag == TOK_PLUS or tag == TOK_QMARK:
+        tok_kind: int = match tag:
+            20: 1
+            21: 2
+            22: 3
+            23: 3
+            24: 4
+            25: 4
+            26: 4
+            _: 0
+        if tok_kind == 4:
             post.append(tag)
             post.append(0)
             post.append(0)
             continue
-        if tag == TOK_LPAREN:
+        if tok_kind == 1:
             if osp < len(op_stack):
                 op_stack[osp] = TOK_LPAREN
             else:
                 op_stack.append(TOK_LPAREN)
             osp += 1
             continue
-        if tag == TOK_RPAREN:
+        if tok_kind == 2:
             while osp > 0:
                 osp -= 1
                 top: int = op_stack[osp]
@@ -515,7 +499,7 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
                 post.append(0)
                 post.append(0)
             continue
-        if tag == TOK_ALT or tag == TOK_CONCAT:
+        if tok_kind == 3:
             p_cur: int = _tok_prec(tag)
             while osp > 0:
                 top2: int = op_stack[osp - 1]
@@ -564,9 +548,9 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
         if num_states + 4 > MAX_STATES:
             return _invalid_nfa()
         if _is_atom_tag(ptag):
-            op_emit: int = ptag
-            if ptag == TOK_EPS:
-                op_emit = OP_JMP
+            op_emit: int = match ptag:
+                15: OP_JMP
+                _: ptag
             num_states += 1
             sid: int = num_states
             states.append(op_emit)
@@ -640,23 +624,23 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
         states.append(0)
         states.append(0)
         states.append(0)
-        if ptag == TOK_STAR:
-            states[(e1u - 1) * 5 + 3] = sp_u
-            frag_s[fsp] = sp_u
-            frag_e[fsp] = jn_u
-            fsp += 1
-        elif ptag == TOK_PLUS:
-            states[(e1u - 1) * 5 + 3] = sp_u
-            frag_s[fsp] = s1u
-            frag_e[fsp] = jn_u
-            fsp += 1
-        elif ptag == TOK_QMARK:
-            states[(e1u - 1) * 5 + 3] = jn_u
-            frag_s[fsp] = sp_u
-            frag_e[fsp] = jn_u
-            fsp += 1
-        else:
+        valid_u: int = match ptag:
+            24: 1
+            25: 1
+            26: 1
+            _: 0
+        if valid_u == 0:
             return _invalid_nfa()
+        patch_tgt: int = match ptag:
+            26: jn_u
+            _: sp_u
+        push_s: int = match ptag:
+            25: s1u
+            _: sp_u
+        states[(e1u - 1) * 5 + 3] = patch_tgt
+        frag_s[fsp] = push_s
+        frag_e[fsp] = jn_u
+        fsp += 1
     if fsp != 1:
         return _invalid_nfa()
     start_state: int = frag_s[0]
@@ -704,7 +688,8 @@ def compile_nfa(pattern: List[int]) -> List[int]:
 
     while i < n:
         c: int = pattern[i]
-        if c == 92:
+        ck: int = _lex_char_kind(c)
+        if ck == 1:
             if i + 1 >= n:
                 return _invalid_nfa()
             nxt: int = pattern[i + 1]
@@ -720,11 +705,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                 tlen += 3
             last_atom_start = tlen
             sk: int = _shorthand_tag(nxt)
-            lit_tag: int = sk
-            lit_arg: int = 0
-            if sk == 0:
-                lit_tag = TOK_LIT
-                lit_arg = _escape_char_code(nxt)
+            lit_tag: int = match sk:
+                0: TOK_LIT
+                _: sk
+            lit_arg: int = match sk:
+                0: _escape_char_code(nxt)
+                _: 0
             if tlen + 2 < len(toks):
                 toks[tlen] = lit_tag
                 toks[tlen + 1] = lit_arg
@@ -740,7 +726,7 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             last_is_anchor = False
             i += 2
             continue
-        if c == 91:
+        if ck == 2:
             parsed: List[int] = _parse_char_class(pattern, i)
             if parsed[0] == 0:
                 return _invalid_nfa()
@@ -763,9 +749,9 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                     toks.append(0)
                 tlen += 3
             last_atom_start = tlen
-            cls_tag: int = TOK_CHARSET
-            if neg == 1:
-                cls_tag = TOK_NCHARSET
+            cls_tag: int = match neg:
+                1: TOK_NCHARSET
+                _: TOK_CHARSET
             if tlen + 2 < len(toks):
                 toks[tlen] = cls_tag
                 toks[tlen + 1] = c_off
@@ -781,7 +767,7 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             last_is_anchor = False
             i = next_i
             continue
-        if c == 40:
+        if ck == 3:
             if prev_is_atom:
                 if tlen + 2 < len(toks):
                     toks[tlen] = TOK_CONCAT
@@ -813,7 +799,7 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             if i + 1 < n and pattern[i] == 63 and pattern[i + 1] == 58:
                 i += 2
             continue
-        if c == 41:
+        if ck == 4:
             if gsp == 0:
                 return _invalid_nfa()
             if not prev_is_atom:
@@ -844,7 +830,7 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             last_is_anchor = False
             i += 1
             continue
-        if c == 124:
+        if ck == 5:
             if not prev_is_atom:
                 if tlen + 2 < len(toks):
                     toks[tlen] = TOK_EPS
@@ -869,7 +855,7 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             last_is_anchor = False
             i += 1
             continue
-        if _is_quantifier_start(c):
+        if ck == 6:
             if not prev_is_atom:
                 return _invalid_nfa()
             if last_is_anchor:
@@ -879,12 +865,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                     i += 1
                     continue
                 return _invalid_nfa()
-            if c == 42 or c == 43 or c == 63:
-                q_tag: int = TOK_STAR
-                if c == 43:
-                    q_tag = TOK_PLUS
-                elif c == 63:
-                    q_tag = TOK_QMARK
+            q_tag: int = match c:
+                '*': TOK_STAR
+                '+': TOK_PLUS
+                '?': TOK_QMARK
+                _: 0
+            if q_tag != 0:
                 if tlen + 2 < len(toks):
                     toks[tlen] = q_tag
                     toks[tlen + 1] = 0
@@ -930,22 +916,20 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                 toks.append(0)
             tlen += 3
         last_atom_start = tlen
-        a_tag: int = TOK_LIT
-        a_arg: int = c
-        if c == 46:
-            a_tag = TOK_ANY
-            a_arg = 0
-            last_is_anchor = False
-        elif c == 94:
-            a_tag = TOK_ANCHOR_START
-            a_arg = 0
-            last_is_anchor = True
-        elif c == 36:
-            a_tag = TOK_ANCHOR_END
-            a_arg = 0
-            last_is_anchor = True
-        else:
-            last_is_anchor = False
+        a_tag: int = match c:
+            '.': TOK_ANY
+            '^': TOK_ANCHOR_START
+            '$': TOK_ANCHOR_END
+            _: TOK_LIT
+        a_arg: int = match c:
+            '.': 0
+            '^': 0
+            '$': 0
+            _: c
+        last_is_anchor = match c:
+            '^': True
+            '$': True
+            _: False
         if tlen + 2 < len(toks):
             toks[tlen] = a_tag
             toks[tlen + 1] = a_arg
@@ -1023,31 +1007,35 @@ def _nfa_sim(
             vis[s - 1] = gen
             off: int = 4 + (s - 1) * 5
             op: int = nfa[off]
-            if op == OP_MATCH:
+            eps_act: int = match op:
+                0: 1
+                4: 2
+                3: 3
+                5: match pos:
+                    0: 2
+                    _: 4
+                6: 5
+                _: 0
+            if eps_act == 1:
                 if not require_end or pos == tlen:
                     best = pos + 1
-            elif op == OP_JMP:
+            elif eps_act == 2:
                 o1: int = nfa[off + 3]
                 if o1 != 0:
                     work.append(o1)
-            elif op == OP_SPLIT:
+            elif eps_act == 3:
                 o1s: int = nfa[off + 3]
                 o2s: int = nfa[off + 4]
                 if o1s != 0:
                     work.append(o1s)
                 if o2s != 0:
                     work.append(o2s)
-            elif op == OP_ANCHOR_START:
-                if pos == 0:
-                    o1a: int = nfa[off + 3]
-                    if o1a != 0:
-                        work.append(o1a)
-            elif op == OP_ANCHOR_END:
+            elif eps_act == 5:
                 if pos == tlen:
                     o1e: int = nfa[off + 3]
                     if o1e != 0:
                         work.append(o1e)
-            else:
+            elif eps_act == 0:
                 cur.append(s)
         if pos >= tlen:
             break

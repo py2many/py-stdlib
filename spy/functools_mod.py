@@ -32,12 +32,9 @@ def lru_touch(keys: List[int], idx: int) -> List[int]:
 
 
 def lru_will_evict(keys: List[int], key: int, capacity: int) -> bool:
-    if capacity == 0:
-        return False
-    idx: int = lru_find_key(keys, key)
-    if idx < len(keys):
-        return False
-    return len(keys) >= capacity
+    return match capacity:
+        0: False
+        _: lru_find_key(keys, key) >= len(keys) and len(keys) >= capacity
 
 
 def lru_insert(keys: List[int], key: int, capacity: int) -> List[int]:

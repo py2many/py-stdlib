@@ -171,28 +171,33 @@ def is_ascii_lower (ch : Nat) : Bool :=
 def is_word_char (ch : Nat) : Bool :=
   Id.run
     (do
-      if h1 : (is_digit ch) then
+      if h1 : ch == 95 then
         return true
-      if h2 : (is_ascii_upper ch) then
-        return true
-      if h3 : (is_ascii_lower ch) then
-        return true
-      return ch == 95)
+      else
+        return ((is_digit ch) || (is_ascii_upper ch) || (is_ascii_lower ch)))
 
 def is_space_char (ch : Nat) : Bool :=
   Id.run
     (do
       if h1 : ch == 32 then
         return true
-      if h2 : ch == 9 then
-        return true
-      if h3 : ch == 10 then
-        return true
-      if h4 : ch == 13 then
-        return true
-      if h5 : ch == 11 then
-        return true
-      return ch == 12)
+      else
+        if h2 : ch == 9 then
+          return true
+        else
+          if h3 : ch == 10 then
+            return true
+          else
+            if h4 : ch == 13 then
+              return true
+            else
+              if h5 : ch == 11 then
+                return true
+              else
+                if h6 : ch == 12 then
+                  return true
+                else
+                  return false)
 
 def is_valid_opcode (op : Nat) : { r : Bool // (r = (op ≤ 14)) } :=
   ⟨op ≤ 14, by
@@ -207,62 +212,118 @@ def _escape_char_code (ch : Nat) : Nat :=
     (do
       if h1 : ch == 110 then
         return 10
-      if h2 : ch == 114 then
-        return 13
-      if h3 : ch == 116 then
-        return 9
-      if h4 : ch == 102 then
-        return 12
-      if h5 : ch == 118 then
-        return 11
-      if h6 : ch == 48 then
-        return 0
-      return ch)
+      else
+        if h2 : ch == 114 then
+          return 13
+        else
+          if h3 : ch == 116 then
+            return 9
+          else
+            if h4 : ch == 102 then
+              return 12
+            else
+              if h5 : ch == 118 then
+                return 11
+              else
+                if h6 : ch == 48 then
+                  return 0
+                else
+                  return ch)
 
 def _shorthand_tag (ch : Nat) : Nat :=
   Id.run
     (do
       if h1 : ch == 100 then
         return TOK_DIGIT
-      if h2 : ch == 68 then
-        return TOK_NDIGIT
-      if h3 : ch == 119 then
-        return TOK_WORD
-      if h4 : ch == 87 then
-        return TOK_NWORD
-      if h5 : ch == 115 then
-        return TOK_SPACE
-      if h6 : ch == 83 then
-        return TOK_NSPACE
-      return 0)
+      else
+        if h2 : ch == 68 then
+          return TOK_NDIGIT
+        else
+          if h3 : ch == 119 then
+            return TOK_WORD
+          else
+            if h4 : ch == 87 then
+              return TOK_NWORD
+            else
+              if h5 : ch == 115 then
+                return TOK_SPACE
+              else
+                if h6 : ch == 83 then
+                  return TOK_NSPACE
+                else
+                  return 0)
 
 def _shorthand_cset_kind (ch : Nat) : Nat :=
   Id.run
     (do
       if h1 : ch == 100 then
         return 1
-      if h2 : ch == 68 then
-        return 2
-      if h3 : ch == 119 then
-        return 3
-      if h4 : ch == 87 then
-        return 4
-      if h5 : ch == 115 then
-        return 5
-      if h6 : ch == 83 then
-        return 6
-      return 0)
+      else
+        if h2 : ch == 68 then
+          return 2
+        else
+          if h3 : ch == 119 then
+            return 3
+          else
+            if h4 : ch == 87 then
+              return 4
+            else
+              if h5 : ch == 115 then
+                return 5
+              else
+                if h6 : ch == 83 then
+                  return 6
+                else
+                  return 0)
 
 def _is_quantifier_start (ch : Nat) : Bool :=
   Id.run
     (do
       if h1 : ch == 42 then
         return true
-      if h2 : ch == 43 then
-        return true
-      if h3 : ch == 63 then
-        return true
-      return ch == 123)
+      else
+        if h2 : ch == 43 then
+          return true
+        else
+          if h3 : ch == 63 then
+            return true
+          else
+            if h4 : ch == 123 then
+              return true
+            else
+              return false)
+
+def _lex_char_kind (c : Nat) : Nat :=
+  Id.run
+    (do
+      if h1 : c == 92 then
+        return 1
+      else
+        if h2 : c == 91 then
+          return 2
+        else
+          if h3 : c == 40 then
+            return 3
+          else
+            if h4 : c == 41 then
+              return 4
+            else
+              if h5 : c == 124 then
+                return 5
+              else
+                if h6 : c == 42 then
+                  return 6
+                else
+                  if h7 : c == 43 then
+                    return 6
+                  else
+                    if h8 : c == 63 then
+                      return 6
+                    else
+                      if h9 : c == 123 then
+                        return 6
+                      else
+                        return 0)
 
 def _is_atom_tag (tag : Nat) : Bool :=
   (tag ≥ 1 && tag ≤ 15)
@@ -270,30 +331,39 @@ def _is_atom_tag (tag : Nat) : Bool :=
 def _tok_prec (tag : Nat) : Nat :=
   Id.run
     (do
-      if h1 : tag == TOK_ALT then
+      if h1 : tag == 22 then
         return 1
-      if h2 : tag == TOK_CONCAT then
-        return 2
-      return 0)
+      else
+        if h2 : tag == 23 then
+          return 2
+        else
+          return 0)
 
 def _match_cset_item (kind : Nat) (lo : Nat) (hi : Nat) (ch : Nat) : Bool :=
   Id.run
     (do
       if h1 : kind == 0 then
         return (ch ≥ lo && ch ≤ hi)
-      if h2 : kind == 1 then
-        return (is_digit ch)
-      if h3 : kind == 2 then
-        return !((is_digit ch))
-      if h4 : kind == 3 then
-        return (is_word_char ch)
-      if h5 : kind == 4 then
-        return !((is_word_char ch))
-      if h6 : kind == 5 then
-        return (is_space_char ch)
-      if h7 : kind == 6 then
-        return !((is_space_char ch))
-      return false)
+      else
+        if h2 : kind == 1 then
+          return (is_digit ch)
+        else
+          if h3 : kind == 2 then
+            return !((is_digit ch))
+          else
+            if h4 : kind == 3 then
+              return (is_word_char ch)
+            else
+              if h5 : kind == 4 then
+                return !((is_word_char ch))
+              else
+                if h6 : kind == 5 then
+                  return (is_space_char ch)
+                else
+                  if h7 : kind == 6 then
+                    return !((is_space_char ch))
+                  else
+                    return false)
 
 def _match_charset (nfa : List Nat) (cbase : Nat) (start_off : Nat) (byte_len : Nat) (ch : Nat) : Bool :=
   Id.run
@@ -313,27 +383,40 @@ def _state_matches_char (nfa : List Nat) (cbase : Nat) (off : Nat) (ch : Nat) : 
   Id.run
     (do
       let op : Nat := nfa[off]!
-      if h1 : op == OP_LIT then
+      if h1 : op == 1 then
         return ch == nfa[(off + 1)]!
-      if h2 : op == OP_ANY then
-        return ch != 10
-      if h3 : op == OP_CLASS_DIGIT then
-        return (is_digit ch)
-      if h4 : op == OP_CLASS_NDIGIT then
-        return !((is_digit ch))
-      if h5 : op == OP_CLASS_WORD then
-        return (is_word_char ch)
-      if h6 : op == OP_CLASS_NWORD then
-        return !((is_word_char ch))
-      if h7 : op == OP_CLASS_SPACE then
-        return (is_space_char ch)
-      if h8 : op == OP_CLASS_NSPACE then
-        return !((is_space_char ch))
-      if h9 : op == OP_CHARSET then
-        return (_match_charset nfa cbase nfa[(off + 1)]! nfa[(off + 2)]! ch)
-      if h10 : op == OP_NCHARSET then
-        return !((_match_charset nfa cbase nfa[(off + 1)]! nfa[(off + 2)]! ch))
-      return false)
+      else
+        if h2 : op == 2 then
+          if h3 : ch == 10 then
+            return false
+          else
+            return true
+        else
+          if h4 : op == 7 then
+            return (is_digit ch)
+          else
+            if h5 : op == 8 then
+              return !((is_digit ch))
+            else
+              if h6 : op == 9 then
+                return (is_word_char ch)
+              else
+                if h7 : op == 10 then
+                  return !((is_word_char ch))
+                else
+                  if h8 : op == 11 then
+                    return (is_space_char ch)
+                  else
+                    if h9 : op == 12 then
+                      return !((is_space_char ch))
+                    else
+                      if h10 : op == 13 then
+                        return (_match_charset nfa cbase nfa[(off + 1)]! nfa[(off + 2)]! ch)
+                      else
+                        if h11 : op == 14 then
+                          return !((_match_charset nfa cbase nfa[(off + 1)]! nfa[(off + 2)]! ch))
+                        else
+                          return false)
 
 def _parse_class_hi (pattern : List Nat) (i : Nat) (lo : Nat) : List Nat :=
   Id.run
@@ -449,15 +532,17 @@ def _parse_brace_quant (pattern : List Nat) (start_i : Nat) : List Nat :=
         return [0, i, 0, 0, 0]
       if h9 : pattern[i]! != 125 then
         return [0, i, 0, 0, 0]
-      if h10 : (saw_m && saw_n) then
-        if h11 : max_n < m then
-          return [0, i, 0, 0, 0]
-        return [1, (i + 1), m, max_n, 0]
-      if h12 : (saw_m && !(saw_n)) then
-        return [1, (i + 1), m, 0, 1]
-      if h13 : (!(saw_m) && saw_n) then
-        return [1, (i + 1), 0, max_n, 0]
-      return [0, i, 0, 0, 0])
+      let mode : Nat := ((if saw_m then 2 else 0) + (if saw_n then 1 else 0))
+      if h10 : mode == 3 then
+        return (if max_n ≥ m then [1, (i + 1), m, max_n, 0] else [0, i, 0, 0, 0])
+      else
+        if h11 : mode == 2 then
+          return [1, (i + 1), m, 0, 1]
+        else
+          if h12 : mode == 1 then
+            return [1, (i + 1), 0, max_n, 0]
+          else
+            return [0, i, 0, 0, 0])
 
 def _build_repeat_slice (toks : List Nat) (atom_start : Nat) (atom_end : Nat) (m : Nat) (max_n : Nat)
     (unbounded : Nat) : List Nat :=
@@ -544,19 +629,28 @@ def _shunting_yard (toks : List Nat) (tlen : Nat) : List Nat :=
           post := post ++ [a1]
           post := post ++ [a2]
           continue
-        if h2 : (tag == TOK_STAR || tag == TOK_PLUS || tag == TOK_QMARK) then
+        let tok_kind : Nat :=
+          (if tag == 20 then 1
+          else
+            (if tag == 21 then 2
+            else
+              (if tag == 22 then 3
+              else
+                (if tag == 23 then 3
+                else (if tag == 24 then 4 else (if tag == 25 then 4 else (if tag == 26 then 4 else 0)))))))
+        if h2 : tok_kind == 4 then
           post := post ++ [tag]
           post := post ++ [0]
           post := post ++ [0]
           continue
-        if h3 : tag == TOK_LPAREN then
+        if h3 : tok_kind == 1 then
           if h4 : osp < (op_stack).length then
             op_stack := op_stack.set osp TOK_LPAREN
           else
             op_stack := op_stack ++ [TOK_LPAREN]
           osp := osp + 1
           continue
-        if h5 : tag == TOK_RPAREN then
+        if h5 : tok_kind == 2 then
           while osp > 0 do
             osp := osp - 1
             let top : Nat := op_stack[osp]!
@@ -566,7 +660,7 @@ def _shunting_yard (toks : List Nat) (tlen : Nat) : List Nat :=
             post := post ++ [0]
             post := post ++ [0]
           continue
-        if h7 : (tag == TOK_ALT || tag == TOK_CONCAT) then
+        if h7 : tok_kind == 3 then
           let p_cur : Nat := (_tok_prec tag)
           while osp > 0 do
             let top2 : Nat := op_stack[(osp - 1)]!
@@ -613,9 +707,7 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
         if h1 : (num_states + 4) > MAX_STATES then
           return _invalid_nfa
         if h2 : (_is_atom_tag ptag) then
-          let mut op_emit : Nat := ptag
-          if h3 : ptag == TOK_EPS then
-            op_emit := OP_JMP
+          let op_emit : Nat := (if ptag == 15 then OP_JMP else ptag)
           num_states := num_states + 1
           let sid : Nat := num_states
           states := states ++ [op_emit]
@@ -623,7 +715,7 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
           states := states ++ [pa2]
           states := states ++ [0]
           states := states ++ [0]
-          if h4 : fsp < (frag_s).length then
+          if h3 : fsp < (frag_s).length then
             frag_s := frag_s.set fsp sid
             frag_e := frag_e.set fsp sid
           else
@@ -631,8 +723,8 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
             frag_e := frag_e ++ [sid]
           fsp := fsp + 1
           continue
-        if h5 : ptag == TOK_CONCAT then
-          if h6 : fsp < 2 then
+        if h4 : ptag == TOK_CONCAT then
+          if h5 : fsp < 2 then
             return _invalid_nfa
           let s2 : Nat := frag_s[(fsp - 1)]!
           let e2 : Nat := frag_e[(fsp - 1)]!
@@ -644,8 +736,8 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
           frag_e := frag_e.set fsp e2
           fsp := fsp + 1
           continue
-        if h7 : ptag == TOK_ALT then
-          if h8 : fsp < 2 then
+        if h6 : ptag == TOK_ALT then
+          if h7 : fsp < 2 then
             return _invalid_nfa
           let s2a : Nat := frag_s[(fsp - 1)]!
           let mut e2a : Nat := frag_e[(fsp - 1)]!
@@ -671,7 +763,7 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
           frag_e := frag_e.set fsp jn
           fsp := fsp + 1
           continue
-        if h9 : fsp < 1 then
+        if h8 : fsp < 1 then
           return _invalid_nfa
         let s1u : Nat := frag_s[(fsp - 1)]!
         let mut e1u : Nat := frag_e[(fsp - 1)]!
@@ -689,26 +781,16 @@ def _build_nfa (post : List Nat) (cset : List Nat) : List Nat :=
         states := states ++ [0]
         states := states ++ [0]
         states := states ++ [0]
-        if h10 : ptag == TOK_STAR then
-          states := states.set (((e1u - 1) * 5) + 3) sp_u
-          frag_s := frag_s.set fsp sp_u
-          frag_e := frag_e.set fsp jn_u
-          fsp := fsp + 1
-        else
-          if h11 : ptag == TOK_PLUS then
-            states := states.set (((e1u - 1) * 5) + 3) sp_u
-            frag_s := frag_s.set fsp s1u
-            frag_e := frag_e.set fsp jn_u
-            fsp := fsp + 1
-          else
-            if h12 : ptag == TOK_QMARK then
-              states := states.set (((e1u - 1) * 5) + 3) jn_u
-              frag_s := frag_s.set fsp sp_u
-              frag_e := frag_e.set fsp jn_u
-              fsp := fsp + 1
-            else
-              return _invalid_nfa
-      if h13 : fsp != 1 then
+        let valid_u : Nat := (if ptag == 24 then 1 else (if ptag == 25 then 1 else (if ptag == 26 then 1 else 0)))
+        if h9 : valid_u == 0 then
+          return _invalid_nfa
+        let patch_tgt : Nat := (if ptag == 26 then jn_u else sp_u)
+        let push_s : Nat := (if ptag == 25 then s1u else sp_u)
+        states := states.set (((e1u - 1) * 5) + 3) patch_tgt
+        frag_s := frag_s.set fsp push_s
+        frag_e := frag_e.set fsp jn_u
+        fsp := fsp + 1
+      if h10 : fsp != 1 then
         return _invalid_nfa
       let start_state : Nat := frag_s[0]!
       let mut end_state : Nat := frag_e[0]!
@@ -750,7 +832,8 @@ def compile_nfa (pattern : List Nat) : List Nat :=
       let mut last_atom_end : Nat := 0
       while i < n do
         let c : Nat := pattern[i]!
-        if h2 : c == 92 then
+        let ck : Nat := (_lex_char_kind c)
+        if h2 : ck == 1 then
           if h3 : (i + 1) ≥ n then
             return _invalid_nfa
           let nxt : Nat := pattern[(i + 1)]!
@@ -766,12 +849,9 @@ def compile_nfa (pattern : List Nat) : List Nat :=
             tlen := tlen + 3
           last_atom_start := tlen
           let sk : Nat := (_shorthand_tag nxt)
-          let mut lit_tag : Nat := sk
-          let mut lit_arg : Nat := 0
-          if h6 : sk == 0 then
-            lit_tag := TOK_LIT
-            lit_arg := (_escape_char_code nxt)
-          if h7 : (tlen + 2) < (toks).length then
+          let lit_tag : Nat := (if sk == 0 then TOK_LIT else sk)
+          let lit_arg : Nat := (if sk == 0 then (_escape_char_code nxt) else 0)
+          if h6 : (tlen + 2) < (toks).length then
             toks := toks.set tlen lit_tag
             toks := toks.set (tlen + 1) lit_arg
             toks := toks.set (tlen + 2) 0
@@ -786,9 +866,9 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_anchor := false
           i := i + 2
           continue
-        if h8 : c == 91 then
+        if h7 : ck == 2 then
           let parsed : List Nat := (_parse_char_class pattern i)
-          if h9 : parsed[0]! == 0 then
+          if h8 : parsed[0]! == 0 then
             return _invalid_nfa
           let next_i : Nat := parsed[1]!
           let neg : Nat := parsed[2]!
@@ -798,8 +878,8 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           while k < add_len do
             cset := cset ++ [parsed[(4 + k)]!]
             k := k + 1
-          if h10 : prev_is_atom then
-            if h11 : (tlen + 2) < (toks).length then
+          if h9 : prev_is_atom then
+            if h10 : (tlen + 2) < (toks).length then
               toks := toks.set tlen TOK_CONCAT
               toks := toks.set (tlen + 1) 0
               toks := toks.set (tlen + 2) 0
@@ -809,10 +889,8 @@ def compile_nfa (pattern : List Nat) : List Nat :=
               toks := toks ++ [0]
             tlen := tlen + 3
           last_atom_start := tlen
-          let mut cls_tag : Nat := TOK_CHARSET
-          if h12 : neg == 1 then
-            cls_tag := TOK_NCHARSET
-          if h13 : (tlen + 2) < (toks).length then
+          let cls_tag : Nat := (if neg == 1 then TOK_NCHARSET else TOK_CHARSET)
+          if h11 : (tlen + 2) < (toks).length then
             toks := toks.set tlen cls_tag
             toks := toks.set (tlen + 1) c_off
             toks := toks.set (tlen + 2) add_len
@@ -827,9 +905,9 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_anchor := false
           i := next_i
           continue
-        if h14 : c == 40 then
-          if h15 : prev_is_atom then
-            if h16 : (tlen + 2) < (toks).length then
+        if h12 : ck == 3 then
+          if h13 : prev_is_atom then
+            if h14 : (tlen + 2) < (toks).length then
               toks := toks.set tlen TOK_CONCAT
               toks := toks.set (tlen + 1) 0
               toks := toks.set (tlen + 2) 0
@@ -838,12 +916,12 @@ def compile_nfa (pattern : List Nat) : List Nat :=
               toks := toks ++ [0]
               toks := toks ++ [0]
             tlen := tlen + 3
-          if h17 : gsp < (group_starts).length then
+          if h15 : gsp < (group_starts).length then
             group_starts := group_starts.set gsp tlen
           else
             group_starts := group_starts ++ [tlen]
           gsp := gsp + 1
-          if h18 : (tlen + 2) < (toks).length then
+          if h16 : (tlen + 2) < (toks).length then
             toks := toks.set tlen TOK_LPAREN
             toks := toks.set (tlen + 1) 0
             toks := toks.set (tlen + 2) 0
@@ -856,14 +934,14 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_quant := false
           last_is_anchor := false
           i := i + 1
-          if h19 : ((i + 1) < n && pattern[i]! == 63 && pattern[(i + 1)]! == 58) then
+          if h17 : ((i + 1) < n && pattern[i]! == 63 && pattern[(i + 1)]! == 58) then
             i := i + 2
           continue
-        if h20 : c == 41 then
-          if h21 : gsp == 0 then
+        if h18 : ck == 4 then
+          if h19 : gsp == 0 then
             return _invalid_nfa
-          if h22 : !(prev_is_atom) then
-            if h23 : (tlen + 2) < (toks).length then
+          if h20 : !(prev_is_atom) then
+            if h21 : (tlen + 2) < (toks).length then
               toks := toks.set tlen TOK_EPS
               toks := toks.set (tlen + 1) 0
               toks := toks.set (tlen + 2) 0
@@ -874,7 +952,7 @@ def compile_nfa (pattern : List Nat) : List Nat :=
             tlen := tlen + 3
           gsp := gsp - 1
           let gs : Nat := group_starts[gsp]!
-          if h24 : (tlen + 2) < (toks).length then
+          if h22 : (tlen + 2) < (toks).length then
             toks := toks.set tlen TOK_RPAREN
             toks := toks.set (tlen + 1) 0
             toks := toks.set (tlen + 2) 0
@@ -890,9 +968,9 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_anchor := false
           i := i + 1
           continue
-        if h25 : c == 124 then
-          if h26 : !(prev_is_atom) then
-            if h27 : (tlen + 2) < (toks).length then
+        if h23 : ck == 5 then
+          if h24 : !(prev_is_atom) then
+            if h25 : (tlen + 2) < (toks).length then
               toks := toks.set tlen TOK_EPS
               toks := toks.set (tlen + 1) 0
               toks := toks.set (tlen + 2) 0
@@ -901,7 +979,7 @@ def compile_nfa (pattern : List Nat) : List Nat :=
               toks := toks ++ [0]
               toks := toks ++ [0]
             tlen := tlen + 3
-          if h28 : (tlen + 2) < (toks).length then
+          if h26 : (tlen + 2) < (toks).length then
             toks := toks.set tlen TOK_ALT
             toks := toks.set (tlen + 1) 0
             toks := toks.set (tlen + 2) 0
@@ -915,24 +993,20 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_anchor := false
           i := i + 1
           continue
-        if h29 : (_is_quantifier_start c) then
-          if h30 : !(prev_is_atom) then
+        if h27 : ck == 6 then
+          if h28 : !(prev_is_atom) then
             return _invalid_nfa
-          if h31 : last_is_anchor then
+          if h29 : last_is_anchor then
             return _invalid_nfa
-          if h32 : last_is_quant then
-            if h33 : c == 63 then
+          if h30 : last_is_quant then
+            if h31 : c == 63 then
               i := i + 1
               continue
             return _invalid_nfa
-          if h34 : (c == 42 || c == 43 || c == 63) then
-            let mut q_tag : Nat := TOK_STAR
-            if h35 : c == 43 then
-              q_tag := TOK_PLUS
-            else
-              if h36 : c == 63 then
-                q_tag := TOK_QMARK
-            if h37 : (tlen + 2) < (toks).length then
+          let q_tag : Nat :=
+            (if c == 42 then TOK_STAR else (if c == 43 then TOK_PLUS else (if c == 63 then TOK_QMARK else 0)))
+          if h32 : q_tag != 0 then
+            if h33 : (tlen + 2) < (toks).length then
               toks := toks.set tlen q_tag
               toks := toks.set (tlen + 1) 0
               toks := toks.set (tlen + 2) 0
@@ -944,15 +1018,15 @@ def compile_nfa (pattern : List Nat) : List Nat :=
             i := i + 1
           else
             let br : List Nat := (_parse_brace_quant pattern i)
-            if h38 : br[0]! == 0 then
+            if h34 : br[0]! == 0 then
               return _invalid_nfa
-            if h39 : tlen > (MAX_STATES * 3) then
+            if h35 : tlen > (MAX_STATES * 3) then
               return _invalid_nfa
             let rep : List Nat := (_build_repeat_slice toks last_atom_start last_atom_end br[2]! br[3]! br[4]!)
             tlen := last_atom_start
             let mut ri : Nat := 0
             while ri < (rep).length do
-              if h40 : tlen < (toks).length then
+              if h36 : tlen < (toks).length then
                 toks := toks.set tlen rep[ri]!
               else
                 toks := toks ++ [rep[ri]!]
@@ -964,8 +1038,8 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           last_is_quant := true
           last_is_anchor := false
           continue
-        if h41 : prev_is_atom then
-          if h42 : (tlen + 2) < (toks).length then
+        if h37 : prev_is_atom then
+          if h38 : (tlen + 2) < (toks).length then
             toks := toks.set tlen TOK_CONCAT
             toks := toks.set (tlen + 1) 0
             toks := toks.set (tlen + 2) 0
@@ -975,25 +1049,18 @@ def compile_nfa (pattern : List Nat) : List Nat :=
             toks := toks ++ [0]
           tlen := tlen + 3
         last_atom_start := tlen
-        let mut a_tag : Nat := TOK_LIT
-        let mut a_arg : Nat := c
-        if h43 : c == 46 then
-          a_tag := TOK_ANY
-          a_arg := 0
-          last_is_anchor := false
+        let a_tag : Nat :=
+          (if c == 46 then TOK_ANY
+          else (if c == 94 then TOK_ANCHOR_START else (if c == 36 then TOK_ANCHOR_END else TOK_LIT)))
+        let a_arg : Nat := (if c == 46 then 0 else (if c == 94 then 0 else (if c == 36 then 0 else c)))
+        if h39 : c == 94 then
+          last_is_anchor := true
         else
-          if h44 : c == 94 then
-            a_tag := TOK_ANCHOR_START
-            a_arg := 0
+          if h40 : c == 36 then
             last_is_anchor := true
           else
-            if h45 : c == 36 then
-              a_tag := TOK_ANCHOR_END
-              a_arg := 0
-              last_is_anchor := true
-            else
-              last_is_anchor := false
-        if h46 : (tlen + 2) < (toks).length then
+            last_is_anchor := false
+        if h41 : (tlen + 2) < (toks).length then
           toks := toks.set tlen a_tag
           toks := toks.set (tlen + 1) a_arg
           toks := toks.set (tlen + 2) 0
@@ -1006,10 +1073,10 @@ def compile_nfa (pattern : List Nat) : List Nat :=
         prev_is_atom := true
         last_is_quant := false
         i := i + 1
-      if h47 : gsp != 0 then
+      if h42 : gsp != 0 then
         return _invalid_nfa
-      if h48 : !(prev_is_atom) then
-        if h49 : (tlen + 2) < (toks).length then
+      if h43 : !(prev_is_atom) then
+        if h44 : (tlen + 2) < (toks).length then
           toks := toks.set tlen TOK_EPS
           toks := toks.set (tlen + 1) 0
           toks := toks.set (tlen + 2) 0
@@ -1019,7 +1086,7 @@ def compile_nfa (pattern : List Nat) : List Nat :=
           toks := toks ++ [0]
         tlen := tlen + 3
       let post : List Nat := (_shunting_yard toks tlen)
-      if h50 : (post).length == 0 then
+      if h45 : (post).length == 0 then
         return _invalid_nfa
       return (_build_nfa post cset))
 
@@ -1060,16 +1127,22 @@ def _nfa_sim (nfa : List Nat) (text : List Nat) (start_pos : Nat) (require_end :
           vis := vis.set (s - 1) gen
           let off : Nat := (4 + ((s - 1) * 5))
           let op : Nat := nfa[off]!
-          if h7 : op == OP_MATCH then
+          let eps_act : Nat :=
+            (if op == 0 then 1
+            else
+              (if op == 4 then 2
+              else
+                (if op == 3 then 3 else (if op == 5 then (if pos == 0 then 2 else 4) else (if op == 6 then 5 else 0)))))
+          if h7 : eps_act == 1 then
             if h8 : (!(require_end) || pos == tlen) then
               best := (pos + 1)
           else
-            if h9 : op == OP_JMP then
+            if h9 : eps_act == 2 then
               let o1 : Nat := nfa[(off + 3)]!
               if h10 : o1 != 0 then
                 work := work ++ [o1]
             else
-              if h11 : op == OP_SPLIT then
+              if h11 : eps_act == 3 then
                 let o1s : Nat := nfa[(off + 3)]!
                 let o2s : Nat := nfa[(off + 4)]!
                 if h12 : o1s != 0 then
@@ -1077,22 +1150,17 @@ def _nfa_sim (nfa : List Nat) (text : List Nat) (start_pos : Nat) (require_end :
                 if h13 : o2s != 0 then
                   work := work ++ [o2s]
               else
-                if h14 : op == OP_ANCHOR_START then
-                  if h15 : pos == 0 then
-                    let o1a : Nat := nfa[(off + 3)]!
-                    if h16 : o1a != 0 then
-                      work := work ++ [o1a]
+                if h14 : eps_act == 5 then
+                  if h15 : pos == tlen then
+                    let o1e : Nat := nfa[(off + 3)]!
+                    if h16 : o1e != 0 then
+                      work := work ++ [o1e]
                 else
-                  if h17 : op == OP_ANCHOR_END then
-                    if h18 : pos == tlen then
-                      let o1e : Nat := nfa[(off + 3)]!
-                      if h19 : o1e != 0 then
-                        work := work ++ [o1e]
-                  else
+                  if h17 : eps_act == 0 then
                     cur := cur ++ [s]
-        if h20 : pos ≥ tlen then
+        if h18 : pos ≥ tlen then
           break
-        if h21 : (cur).length == 0 then
+        if h19 : (cur).length == 0 then
           break
         let ch : Nat := text[pos]!
         let mut next_work : List Nat := []
@@ -1100,9 +1168,9 @@ def _nfa_sim (nfa : List Nat) (text : List Nat) (start_pos : Nat) (require_end :
         while ci < (cur).length do
           let cs : Nat := cur[ci]!
           let coff : Nat := (4 + ((cs - 1) * 5))
-          if h22 : (_state_matches_char nfa cbase coff ch) then
+          if h20 : (_state_matches_char nfa cbase coff ch) then
             let nxt_s : Nat := nfa[(coff + 3)]!
-            if h23 : nxt_s != 0 then
+            if h21 : nxt_s != 0 then
               next_work := next_work ++ [nxt_s]
           ci := ci + 1
         cur := []

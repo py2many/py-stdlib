@@ -28,19 +28,13 @@ use std::collections;
 pub type ByteVal = i32;
 pub type Depth = i32;
 pub fn is_json_ws(b: i64) -> bool {
-    if b == (32 as i64) {
-        return true;
-    }
-    if b == (9 as i64) {
-        return true;
-    }
-    if b == (10 as i64) {
-        return true;
-    }
-    if b == (13 as i64) {
-        return true;
-    }
-    return false;
+    return match b {
+        32 => true,
+        9 => true,
+        10 => true,
+        13 => true,
+        _ => false,
+    };
 }
 
 pub fn is_ascii_digit(b: i64) -> bool {
@@ -124,49 +118,29 @@ pub fn escape_json_bytes(data: &Vec<i64>) -> Vec<i64> {
     let mut i: i32 = 0;
     while i < n {
         let b: i64 = data[i as usize];
-        if b == (34 as i64) {
+        let esc_ch: i64 = match b {
+            34 => 34,
+            92 => 92,
+            8 => 98,
+            12 => 102,
+            10 => 110,
+            13 => 114,
+            9 => 116,
+            _ => 0,
+        };
+        if esc_ch != (0 as i64) {
             out.push(92);
-            out.push(34);
+            out.push(esc_ch);
         } else {
-            if b == (92 as i64) {
+            if b >= 0 && b < 32 {
                 out.push(92);
-                out.push(92);
+                out.push(117);
+                out.push(48);
+                out.push(48);
+                out.push(to_hex_byte((b / (16 as i64))));
+                out.push(to_hex_byte((b % (16 as i64))));
             } else {
-                if b == (8 as i64) {
-                    out.push(92);
-                    out.push(98);
-                } else {
-                    if b == (12 as i64) {
-                        out.push(92);
-                        out.push(102);
-                    } else {
-                        if b == (10 as i64) {
-                            out.push(92);
-                            out.push(110);
-                        } else {
-                            if b == (13 as i64) {
-                                out.push(92);
-                                out.push(114);
-                            } else {
-                                if b == (9 as i64) {
-                                    out.push(92);
-                                    out.push(116);
-                                } else {
-                                    if b >= 0 && b < 32 {
-                                        out.push(92);
-                                        out.push(117);
-                                        out.push(48);
-                                        out.push(48);
-                                        out.push(to_hex_byte((b / (16 as i64))));
-                                        out.push(to_hex_byte((b % (16 as i64))));
-                                    } else {
-                                        out.push(b);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                out.push(b);
             }
         }
         i += 1;
@@ -200,39 +174,17 @@ pub fn _parse_hex4(data: &Vec<i64>, pos: i32) -> i64 {
 
 pub fn _simple_escape_byte(nxt: i64) -> i64 {
     let err: i64 = (0 - 1);
-    let mut out: i64 = err;
-    if nxt == (34 as i64) {
-        out = 34;
-    } else {
-        if nxt == (92 as i64) {
-            out = 92;
-        } else {
-            if nxt == (47 as i64) {
-                out = 47;
-            } else {
-                if nxt == (98 as i64) {
-                    out = 8;
-                } else {
-                    if nxt == (102 as i64) {
-                        out = 12;
-                    } else {
-                        if nxt == (110 as i64) {
-                            out = 10;
-                        } else {
-                            if nxt == (114 as i64) {
-                                out = 13;
-                            } else {
-                                if nxt == (116 as i64) {
-                                    out = 9;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    return out;
+    return match nxt {
+        34 => 34,
+        92 => 92,
+        47 => 47,
+        98 => 8,
+        102 => 12,
+        110 => 10,
+        114 => 13,
+        116 => 9,
+        _ => err,
+    };
 }
 
 pub fn unescape_json_bytes(data: &Vec<i64>) -> Vec<i64> {
@@ -258,7 +210,11 @@ pub fn unescape_json_bytes(data: &Vec<i64>) -> Vec<i64> {
             i += 2;
             continue;
         }
-        if nxt != (117 as i64) {
+        let is_u: bool = match nxt {
+            117 => true,
+            _ => false,
+        };
+        if !(is_u) {
             out.push(b);
             i += 1;
             continue;
@@ -302,19 +258,29 @@ pub fn validate_json_number(data: &Vec<i64>, start: i32) -> i32 {
     if i >= n {
         return err;
     }
-    if data[i as usize] == (45 as i64) {
+    let d_lead: i64 = data[i as usize];
+    let lead_sign: bool = match d_lead {
+        45 => true,
+        _ => false,
+    };
+    if lead_sign {
         i += 1;
         if i >= n {
             return err;
         }
     }
-    if data[i as usize] == (48 as i64) {
+    let d_int: i64 = data[i as usize];
+    let lead_zero: bool = match d_int {
+        48 => true,
+        _ => false,
+    };
+    if lead_zero {
         i += 1;
         if i < n && is_ascii_digit(data[i as usize]) {
             return err;
         }
     } else {
-        if data[i as usize] >= 49 && data[i as usize] <= 57 {
+        if d_int >= 49 && d_int <= 57 {
             i += 1;
             while i < n && is_ascii_digit(data[i as usize]) {
                 i += 1;
@@ -323,27 +289,44 @@ pub fn validate_json_number(data: &Vec<i64>, start: i32) -> i32 {
             return err;
         }
     }
-    if i < n && data[i as usize] == 46 {
-        i += 1;
-        if i >= n {
-            return err;
-        }
-        if !(is_ascii_digit(data[i as usize])) {
-            return err;
-        }
-        while i < n && is_ascii_digit(data[i as usize]) {
+    if i < n {
+        let d_dot: i64 = data[i as usize];
+        let has_dot: bool = match d_dot {
+            46 => true,
+            _ => false,
+        };
+        if has_dot {
             i += 1;
+            if i >= n {
+                return err;
+            }
+            if !(is_ascii_digit(data[i as usize])) {
+                return err;
+            }
+            while i < n && is_ascii_digit(data[i as usize]) {
+                i += 1;
+            }
         }
     }
     if i < n {
         let ch: i64 = data[i as usize];
-        if ch == 101 || ch == 69 {
+        let is_exp: bool = match ch {
+            101 => true,
+            69 => true,
+            _ => false,
+        };
+        if is_exp {
             i += 1;
             if i >= n {
                 return err;
             }
             let sgn: i64 = data[i as usize];
-            if sgn == 43 || sgn == 45 {
+            let is_sgn: bool = match sgn {
+                43 => true,
+                45 => true,
+                _ => false,
+            };
+            if is_sgn {
                 i += 1;
                 if i >= n {
                     return err;
@@ -361,31 +344,17 @@ pub fn validate_json_number(data: &Vec<i64>, start: i32) -> i32 {
 }
 
 pub fn _is_valid_escape(b: i64) -> bool {
-    if b == (34 as i64) {
-        return true;
-    }
-    if b == (92 as i64) {
-        return true;
-    }
-    if b == (47 as i64) {
-        return true;
-    }
-    if b == (98 as i64) {
-        return true;
-    }
-    if b == (102 as i64) {
-        return true;
-    }
-    if b == (110 as i64) {
-        return true;
-    }
-    if b == (114 as i64) {
-        return true;
-    }
-    if b == (116 as i64) {
-        return true;
-    }
-    return false;
+    return match b {
+        34 => true,
+        92 => true,
+        47 => true,
+        98 => true,
+        102 => true,
+        110 => true,
+        114 => true,
+        116 => true,
+        _ => false,
+    };
 }
 
 pub fn validate_json_string(data: &Vec<i64>, start: i32) -> i32 {
@@ -400,32 +369,42 @@ pub fn validate_json_string(data: &Vec<i64>, start: i32) -> i32 {
     let mut i: i32 = (start + 1);
     while i < n {
         let b: i64 = data[i as usize];
-        if b == (34 as i64) {
+        let b_kind: i32 = match b {
+            34 => 1,
+            92 => 2,
+            _ => 0,
+        };
+        if b_kind == 1 {
             return (i + 1);
+        } else {
+            if b_kind == 2 {
+                if (i + 1) >= n {
+                    return err;
+                }
+                let nxt: i64 = data[(i + 1) as usize];
+                if _is_valid_escape(nxt) {
+                    i += 2;
+                } else {
+                    let is_u_esc: bool = match nxt {
+                        117 => true,
+                        _ => false,
+                    };
+                    if !(is_u_esc) {
+                        return err;
+                    }
+                    let cp: i64 = _parse_hex4(data, (i + 2));
+                    if cp < (0 as i64) {
+                        return err;
+                    }
+                    i += 6;
+                }
+            } else {
+                if b >= 0 && b < 32 {
+                    return err;
+                }
+                i += 1;
+            }
         }
-        if b >= 0 && b < 32 {
-            return err;
-        }
-        if b != (92 as i64) {
-            i += 1;
-            continue;
-        }
-        if (i + 1) >= n {
-            return err;
-        }
-        let nxt: i64 = data[(i + 1) as usize];
-        if _is_valid_escape(nxt) {
-            i += 2;
-            continue;
-        }
-        if nxt != (117 as i64) {
-            return err;
-        }
-        let cp: i64 = _parse_hex4(data, (i + 2));
-        if cp < (0 as i64) {
-            return err;
-        }
-        i += 6;
     }
     return err;
 }
@@ -508,67 +487,54 @@ pub fn json_validate(data: &Vec<i64>) -> bool {
             return state == 8;
         }
         let b: i64 = data[pos as usize];
-        if state == 8 {
-            return false;
-        }
         let mut do_pop: bool = false;
         let mut push_val: i64 = 0;
-        if state == 1 {
-            if b == (125 as i64) {
-                do_pop = true;
-                pos += 1;
-            } else {
-                if b == (34 as i64) {
-                    let end_s: i32 = validate_json_string(data, pos);
-                    if end_s == 0 {
-                        return false;
-                    }
-                    pos = end_s;
-                    state = 3;
-                } else {
-                    return false;
-                }
-            }
+        if state == 8 {
+            return false;
         } else {
-            if state == 2 {
-                if b == (34 as i64) {
-                    let end_k: i32 = validate_json_string(data, pos);
-                    if end_k == 0 {
+            if state == 1 {
+                if b == (125 as i64) {
+                    do_pop = true;
+                    pos += 1;
+                } else {
+                    if b == (34 as i64) {
+                        let end_s: i32 = validate_json_string(data, pos);
+                        if end_s == 0 {
+                            return false;
+                        }
+                        pos = end_s;
+                        state = 3;
+                    } else {
                         return false;
                     }
-                    pos = end_k;
-                    state = 3;
-                } else {
-                    return false;
                 }
             } else {
-                if state == 3 {
-                    if b == (58 as i64) {
-                        pos += 1;
-                        state = 4;
+                if state == 2 {
+                    if b == (34 as i64) {
+                        let end_k: i32 = validate_json_string(data, pos);
+                        if end_k == 0 {
+                            return false;
+                        }
+                        pos = end_k;
+                        state = 3;
                     } else {
                         return false;
                     }
                 } else {
-                    if state == 5 {
-                        if b == (44 as i64) {
+                    if state == 3 {
+                        if b == (58 as i64) {
                             pos += 1;
-                            state = 2;
+                            state = 4;
                         } else {
-                            if b == (125 as i64) {
-                                do_pop = true;
-                                pos += 1;
-                            } else {
-                                return false;
-                            }
+                            return false;
                         }
                     } else {
-                        if state == 7 {
+                        if state == 5 {
                             if b == (44 as i64) {
                                 pos += 1;
-                                state = 0;
+                                state = 2;
                             } else {
-                                if b == (93 as i64) {
+                                if b == (125 as i64) {
                                     do_pop = true;
                                     pos += 1;
                                 } else {
@@ -576,72 +542,99 @@ pub fn json_validate(data: &Vec<i64>) -> bool {
                                 }
                             }
                         } else {
-                            if state == 6 && b == 93 {
-                                do_pop = true;
-                                pos += 1;
-                            } else {
-                                if b == (123 as i64) {
-                                    if (stack.len() as i32 as i32) >= 512 {
+                            if state == 7 {
+                                if b == (44 as i64) {
+                                    pos += 1;
+                                    state = 0;
+                                } else {
+                                    if b == (93 as i64) {
+                                        do_pop = true;
+                                        pos += 1;
+                                    } else {
                                         return false;
                                     }
-                                    push_val = 1;
+                                }
+                            } else {
+                                if state == 6 && b == 93 {
+                                    do_pop = true;
                                     pos += 1;
-                                    state = 1;
                                 } else {
-                                    if b == (91 as i64) {
+                                    let vkind: i32 = match b {
+                                        123 => 1,
+                                        91 => 2,
+                                        34 => 3,
+                                        116 => 4,
+                                        102 => 5,
+                                        110 => 6,
+                                        45 => 7,
+                                        _ => 0,
+                                    };
+                                    if vkind == 1 {
                                         if (stack.len() as i32 as i32) >= 512 {
                                             return false;
                                         }
-                                        push_val = 2;
+                                        push_val = 1;
                                         pos += 1;
-                                        state = 6;
+                                        state = 1;
                                     } else {
-                                        let mut end_v: i32 = 0;
-                                        if b == (34 as i64) {
-                                            end_v = validate_json_string(data, pos);
+                                        if vkind == 2 {
+                                            if (stack.len() as i32 as i32) >= 512 {
+                                                return false;
+                                            }
+                                            push_val = 2;
+                                            pos += 1;
+                                            state = 6;
                                         } else {
-                                            if b == (116 as i64) {
-                                                if _match_literal4(data, pos, 116, 114, 117, 101) {
-                                                    end_v = (pos + 4);
-                                                }
+                                            let mut end_v: i32 = 0;
+                                            if vkind == 3 {
+                                                end_v = validate_json_string(data, pos);
                                             } else {
-                                                if b == (102 as i64) {
-                                                    if _match_false(data, pos) {
-                                                        end_v = (pos + 5);
+                                                if vkind == 4 {
+                                                    if _match_literal4(
+                                                        data, pos, 116, 114, 117, 101,
+                                                    ) {
+                                                        end_v = (pos + 4);
                                                     }
                                                 } else {
-                                                    if b == (110 as i64) {
-                                                        if _match_literal4(
-                                                            data, pos, 110, 117, 108, 108,
-                                                        ) {
-                                                            end_v = (pos + 4);
+                                                    if vkind == 5 {
+                                                        if _match_false(data, pos) {
+                                                            end_v = (pos + 5);
                                                         }
                                                     } else {
-                                                        if b == (45 as i64) {
-                                                            end_v = validate_json_number(data, pos);
+                                                        if vkind == 6 {
+                                                            if _match_literal4(
+                                                                data, pos, 110, 117, 108, 108,
+                                                            ) {
+                                                                end_v = (pos + 4);
+                                                            }
                                                         } else {
-                                                            if is_ascii_digit(b) {
+                                                            if vkind == 7 {
                                                                 end_v =
                                                                     validate_json_number(data, pos);
+                                                            } else {
+                                                                if is_ascii_digit(b) {
+                                                                    end_v = validate_json_number(
+                                                                        data, pos,
+                                                                    );
+                                                                }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
-                                        }
-                                        if end_v == 0 {
-                                            return false;
-                                        }
-                                        pos = end_v;
-                                        if (stack.len() as i32 as i32) == 0 {
-                                            state = 8;
-                                        } else {
-                                            if stack[((stack.len() as i32 as i32) - 1) as usize]
-                                                == (1 as i64)
-                                            {
-                                                state = 5;
+                                            if end_v == 0 {
+                                                return false;
+                                            }
+                                            pos = end_v;
+                                            if (stack.len() as i32 as i32) == 0 {
+                                                state = 8;
                                             } else {
-                                                state = 7;
+                                                let top_k: i64 = stack
+                                                    [((stack.len() as i32 as i32) - 1) as usize];
+                                                state = match top_k {
+                                                    1 => 5,
+                                                    _ => 7,
+                                                };
                                             }
                                         }
                                     }
@@ -664,11 +657,11 @@ pub fn json_validate(data: &Vec<i64>) -> bool {
             if (stack.len() as i32 as i32) == 0 {
                 state = 8;
             } else {
-                if stack[((stack.len() as i32 as i32) - 1) as usize] == (1 as i64) {
-                    state = 5;
-                } else {
-                    state = 7;
-                }
+                let pop_top: i64 = stack[((stack.len() as i32 as i32) - 1) as usize];
+                state = match pop_top {
+                    1 => 5,
+                    _ => 7,
+                };
             }
         }
         if push_val != (0 as i64) {

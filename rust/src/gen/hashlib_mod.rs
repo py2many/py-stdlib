@@ -55,10 +55,10 @@ pub fn rotr32(x: u64, n: u64) -> u64 {
     let m: u64 = mask32_val();
     let v: u64 = (x & m);
     let s: u64 = (n & (31 as u64));
-    if s == (0 as u64) {
-        return v;
-    }
-    return (((v >> s) | (v << ((32 as u64) - s))) & m);
+    return match s {
+        0 => v,
+        _ => (((v >> s) | (v << ((32 as u64) - s))) & m),
+    };
 }
 
 pub fn ch(x: u64, y: u64, z: u64) -> u64 {

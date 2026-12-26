@@ -32,7 +32,8 @@ def rotr32 (x : UInt64) (n : UInt64) : UInt64 :=
       let s : UInt64 := (n &&& 31)
       if h1 : s == 0 then
         return v
-      return (((v >>> s) ||| (v <<< (32 - s))) &&& m))
+      else
+        return (((v >>> s) ||| (v <<< (32 - s))) &&& m))
 
 def ch (x : UInt64) (y : UInt64) (z : UInt64) : UInt64 :=
   Id.run

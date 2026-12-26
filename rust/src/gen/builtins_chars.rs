@@ -54,29 +54,38 @@ pub fn chr_utf8_len(c: UnicodeScalar) -> i32 {
 
 pub fn utf8_encode_scalar(c: i64) -> Vec<i64> {
     let mut out: Vec<i64> = vec![];
+    let mut tier: i32 = 4;
     if c <= (127 as i64) {
-        out.push(c);
-        return out;
+        tier = 1;
     } else {
         if c <= (2047 as i64) {
-            out.push(((192 as i64) + (c / (64 as i64))));
-            out.push(((128 as i64) + (c % (64 as i64))));
-            return out;
+            tier = 2;
         } else {
             if c <= (65535 as i64) {
+                tier = 3;
+            }
+        }
+    }
+    if tier == 1 {
+        out.push(c);
+    } else {
+        if tier == 2 {
+            out.push(((192 as i64) + (c / (64 as i64))));
+            out.push(((128 as i64) + (c % (64 as i64))));
+        } else {
+            if tier == 3 {
                 out.push(((224 as i64) + (c / (4096 as i64))));
                 out.push(((128 as i64) + ((c / (64 as i64)) % (64 as i64))));
                 out.push(((128 as i64) + (c % (64 as i64))));
-                return out;
             } else {
                 out.push(((240 as i64) + (c / (262144 as i64))));
                 out.push(((128 as i64) + ((c / (4096 as i64)) % (64 as i64))));
                 out.push(((128 as i64) + ((c / (64 as i64)) % (64 as i64))));
                 out.push(((128 as i64) + (c % (64 as i64))));
-                return out;
             }
         }
     }
+    return out;
 }
 
 pub fn utf8_to_ord(bs: &Vec<i64>) -> i64 {
@@ -86,9 +95,8 @@ pub fn utf8_to_ord(bs: &Vec<i64>) -> i64 {
         let a0: i64 = bs[0 as usize];
         if a0 >= 0 && a0 <= 127 {
             return a0;
-        } else {
-            return err;
         }
+        return err;
     } else {
         if n == 2 {
             let b0: i64 = bs[0 as usize];
@@ -96,9 +104,8 @@ pub fn utf8_to_ord(bs: &Vec<i64>) -> i64 {
             if b0 >= 194 && b0 <= 223 && b1 >= 128 && b1 <= 191 {
                 let cp2: i64 = (((b0 - (192 as i64)) * (64 as i64)) + (b1 - (128 as i64)));
                 return cp2;
-            } else {
-                return err;
             }
+            return err;
         } else {
             if n == 3 {
                 let c0: i64 = bs[0 as usize];
@@ -108,18 +115,11 @@ pub fn utf8_to_ord(bs: &Vec<i64>) -> i64 {
                     let cp3: i64 = ((((c0 - (224 as i64)) * (4096 as i64))
                         + ((c1 - (128 as i64)) * (64 as i64)))
                         + (c2 - (128 as i64)));
-                    if cp3 >= (2048 as i64) {
-                        if cp3 < 55296 || cp3 > 57343 {
-                            return cp3;
-                        } else {
-                            return err;
-                        }
-                    } else {
-                        return err;
+                    if cp3 >= 2048 && cp3 < 55296 || cp3 > 57343 {
+                        return cp3;
                     }
-                } else {
-                    return err;
                 }
+                return err;
             } else {
                 if n == 4 {
                     let d0: i64 = bs[0 as usize];
@@ -141,12 +141,9 @@ pub fn utf8_to_ord(bs: &Vec<i64>) -> i64 {
                             + (d3 - (128 as i64)));
                         if cp4 >= 65536 && cp4 <= 1114111 {
                             return cp4;
-                        } else {
-                            return err;
                         }
-                    } else {
-                        return err;
                     }
+                    return err;
                 } else {
                     return err;
                 }
@@ -176,15 +173,12 @@ pub fn int_to_base_bytes(n: i64, radix: i64) -> Vec<i64> {
         mag = -(n);
     }
     out.push(48);
-    if radix == (2 as i64) {
-        out.push(98);
-    } else {
-        if radix == (8 as i64) {
-            out.push(111);
-        } else {
-            out.push(120);
-        }
-    }
+    let base_ch: i64 = match radix {
+        2 => 98,
+        8 => 111,
+        _ => 120,
+    };
+    out.push(base_ch);
     if mag == (0 as i64) {
         out.push(48);
         return out;
@@ -225,57 +219,45 @@ pub fn ascii_escape_codepoints(cps: &Vec<i64>) -> Vec<i64> {
     let mut i: i32 = 0;
     while i < (cps.len() as i32 as i32) {
         let c: i64 = cps[i as usize];
-        if c == (92 as i64) {
+        let esc: i64 = match c {
+            92 => 92,
+            9 => 116,
+            10 => 110,
+            13 => 114,
+            _ => 0,
+        };
+        if esc != (0 as i64) {
             out.push(92);
-            out.push(92);
+            out.push(esc);
         } else {
-            if c == (9 as i64) {
-                out.push(92);
-                out.push(116);
+            if c >= 32 && c <= 126 {
+                out.push(c);
             } else {
-                if c == (10 as i64) {
-                    out.push(92);
-                    out.push(110);
+                let mut hex_tier: i32 = 3;
+                if c >= 0 && c <= 255 {
+                    hex_tier = 1;
                 } else {
-                    if c == (13 as i64) {
-                        out.push(92);
-                        out.push(114);
-                    } else {
-                        if c >= 32 && c <= 126 {
-                            out.push(c);
-                        } else {
-                            if c >= 0 && c <= 255 {
-                                out.push(92);
-                                out.push(120);
-                                let hx2: Vec<i64> = hex_padded_digits(c, 2);
-                                let mut j2: i32 = 0;
-                                while j2 < (hx2.len() as i32 as i32) {
-                                    out.push(hx2[j2 as usize]);
-                                    j2 += 1;
-                                }
-                            } else {
-                                if c >= 256 && c <= 65535 {
-                                    out.push(92);
-                                    out.push(117);
-                                    let hx4: Vec<i64> = hex_padded_digits(c, 4);
-                                    let mut j4: i32 = 0;
-                                    while j4 < (hx4.len() as i32 as i32) {
-                                        out.push(hx4[j4 as usize]);
-                                        j4 += 1;
-                                    }
-                                } else {
-                                    out.push(92);
-                                    out.push(85);
-                                    let hx8: Vec<i64> = hex_padded_digits(c, 8);
-                                    let mut j8: i32 = 0;
-                                    while j8 < (hx8.len() as i32 as i32) {
-                                        out.push(hx8[j8 as usize]);
-                                        j8 += 1;
-                                    }
-                                }
-                            }
-                        }
+                    if c >= 256 && c <= 65535 {
+                        hex_tier = 2;
                     }
+                }
+                let esc_ch: i64 = match hex_tier {
+                    1 => 120,
+                    2 => 117,
+                    _ => 85,
+                };
+                let width: i32 = match hex_tier {
+                    1 => 2,
+                    2 => 4,
+                    _ => 8,
+                };
+                out.push(92);
+                out.push(esc_ch);
+                let hx: Vec<i64> = hex_padded_digits(c, width);
+                let mut j: i32 = 0;
+                while j < (hx.len() as i32 as i32) {
+                    out.push(hx[j as usize]);
+                    j += 1;
                 }
             }
         }

@@ -75,17 +75,22 @@ pub fn divmod_q(a: i64, b: i64) -> i64 {
     }
     let q: i64 = (a / b);
     let r: i64 = (a - (q * b));
+    let mut adj: i64 = 0;
     if r != zero {
-        if r < zero && b > zero {
-            let qm1: i64 = (q - one);
-            return qm1;
-        }
-        if r > zero && b < zero {
-            let qm2: i64 = (q - one);
-            return qm2;
-        }
+        let r_pos: i64 = if r > zero { 1 } else { 0 };
+        let b_pos: i64 = if b > zero { 1 } else { 0 };
+        adj = match r_pos {
+            0 => match b_pos {
+                1 => one,
+                _ => zero,
+            },
+            _ => match b_pos {
+                0 => one,
+                _ => zero,
+            },
+        };
     }
-    return q;
+    return (q - adj);
 }
 
 pub fn divmod_r(a: i64, b: i64) -> i64 {
@@ -150,21 +155,23 @@ pub fn round_half_even_i64(num: i64, den: i64) -> i64 {
     let q: i64 = divmod_q(num, den);
     let r: i64 = (num - (q * den));
     let twice_r: i64 = (two * r);
+    let mut cmp_tag: i64 = 0;
     if twice_r < den {
-        return q;
+        cmp_tag = 1;
     } else {
         if twice_r > den {
-            let qp: i64 = (q + one);
-            return qp;
-        } else {
-            if divmod_r(q, two) == zero {
-                return q;
-            } else {
-                let qp2: i64 = (q + one);
-                return qp2;
-            }
+            cmp_tag = 2;
         }
     }
+    let parity: i64 = divmod_r(q, two);
+    return match cmp_tag {
+        1 => q,
+        2 => (q + one),
+        _ => match parity {
+            0 => q,
+            _ => (q + one),
+        },
+    };
 }
 
 pub fn abs_nonneg_cases() -> bool {

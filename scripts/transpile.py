@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List, Optional
 
@@ -146,14 +147,28 @@ def transpile_rust(spy_file: Path) -> Path:
 
 def transpile_lean(spy_file: Path, verify: bool = False) -> Path:
     LEAN_DIR.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        str(PY2MANY_BIN),
-        "--lean",
-        str(spy_file),
-        "--outdir",
-        str(LEAN_DIR),
-    ]
-    res = subprocess.run(cmd, env=build_env(), capture_output=True, text=True)
+    py2many_py = PY2MANY_BIN.parent / "python"
+    lower_script = ROOT / "scripts" / "_lower_match_lean.py"
+    with tempfile.TemporaryDirectory(prefix="lean_lower_") as td:
+        lowered = Path(td) / spy_file.name
+        lres = subprocess.run(
+            [str(py2many_py), str(lower_script), str(spy_file), str(lowered)],
+            env=build_env(),
+            capture_output=True,
+            text=True,
+        )
+        if lres.returncode != 0:
+            raise RuntimeError(
+                f"match lowering failed for {spy_file}:\nSTDOUT:\n{lres.stdout}\nSTDERR:\n{lres.stderr}"
+            )
+        cmd = [
+            str(PY2MANY_BIN),
+            "--lean",
+            str(lowered),
+            "--outdir",
+            str(LEAN_DIR),
+        ]
+        res = subprocess.run(cmd, env=build_env(), capture_output=True, text=True)
     lean_path = LEAN_DIR / f"{spy_file.stem}.lean"
     if res.returncode != 0 or not lean_path.exists():
         raise RuntimeError(

@@ -12,20 +12,16 @@ PosStep = Annotated[int, s -> s > 0]
 def range_len(start: c_int64, stop: c_int64, step: c_int64) -> c_int64:
     zero: c_int64 = 0
     one: c_int64 = 1
-    if step == zero:
-        return zero
+    dir_tag: c_int64 = 0
     if step > zero:
-        if start >= stop:
-            return zero
-        else:
-            rp: c_int64 = (stop - start - one) // step + one
-            return rp
+        dir_tag = 1
     else:
-        if start <= stop:
-            return zero
-        else:
-            rn: c_int64 = (start - stop - one) // (-step) + one
-            return rn
+        if step < zero:
+            dir_tag = 2
+    return match dir_tag:
+        1: (stop - start - one) // step + one if start < stop else zero
+        2: (start - stop - one) // (-step) + one if start > stop else zero
+        _: zero
 
 
 def range_at(start: c_int64, step: c_int64, idx: c_int64) -> c_int64:
@@ -37,58 +33,26 @@ def slice_clamp_start(length: c_int64, start: c_int64, step: c_int64) -> c_int64
     zero: c_int64 = 0
     one: c_int64 = 1
     neg1: c_int64 = zero - one
-    if step >= zero:
-        sp: c_int64 = start
-        if sp < zero:
-            sp = sp + length
-        if sp < zero:
-            return zero
-        else:
-            if sp > length:
-                return length
-            else:
-                return sp
-    else:
-        sn: c_int64 = start
-        if sn < zero:
-            sn = sn + length
-        if sn < neg1:
-            return neg1
-        else:
-            if sn >= length:
-                hi: c_int64 = length - one
-                return hi
-            else:
-                return sn
+    step_dir: int = 0 if step >= zero else 1
+    s: c_int64 = start
+    if s < zero:
+        s = s + length
+    return match step_dir:
+        0: zero if s < zero else (length if s > length else s)
+        _: neg1 if s < neg1 else (length - one if s >= length else s)
 
 
 def slice_clamp_stop(length: c_int64, stop: c_int64, step: c_int64) -> c_int64:
     zero: c_int64 = 0
     one: c_int64 = 1
     neg1: c_int64 = zero - one
-    if step >= zero:
-        ep: c_int64 = stop
-        if ep < zero:
-            ep = ep + length
-        if ep < zero:
-            return zero
-        else:
-            if ep > length:
-                return length
-            else:
-                return ep
-    else:
-        en: c_int64 = stop
-        if en < zero:
-            en = en + length
-        if en < neg1:
-            return neg1
-        else:
-            if en >= length:
-                hi: c_int64 = length - one
-                return hi
-            else:
-                return en
+    step_dir: int = 0 if step >= zero else 1
+    e: c_int64 = stop
+    if e < zero:
+        e = e + length
+    return match step_dir:
+        0: zero if e < zero else (length if e > length else e)
+        _: neg1 if e < neg1 else (length - one if e >= length else e)
 
 
 def slice_len(length: c_int64, start: c_int64, stop: c_int64, step: c_int64) -> c_int64:

@@ -13,21 +13,24 @@ Microsecond = Annotated[int, u -> 0 <= u <= 999999]
 
 
 def is_leap_year(year: Year) -> bool:
-    if year % 400 == 0:
-        return True
-    if year % 100 == 0:
-        return False
-    return year % 4 == 0
+    return match year % 400:
+        0: True
+        _: match year % 100:
+            0: False
+            _: year % 4 == 0
 
 
 def days_in_month(year: Year, month: Month) -> int:
-    if month == 2:
-        if is_leap_year(year):
-            return 29
-        return 28
-    if month == 4 or month == 6 or month == 9 or month == 11:
-        return 30
-    return 31
+    leap_flag: int = 1 if is_leap_year(year) else 0
+    return match month:
+        2: match leap_flag:
+            1: 29
+            _: 28
+        4: 30
+        6: 30
+        9: 30
+        11: 30
+        _: 31
 
 
 def is_valid_date(year: int, month: int, day: int) -> bool:

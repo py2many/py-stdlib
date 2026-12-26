@@ -30,24 +30,31 @@ pub type PosStep = i32;
 pub fn range_len(start: i64, stop: i64, step: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
-    if step == zero {
-        return zero;
-    }
+    let mut dir_tag: i64 = 0;
     if step > zero {
-        if start >= stop {
-            return zero;
-        } else {
-            let rp: i64 = ((((stop - start) - one) / step) + one);
-            return rp;
-        }
+        dir_tag = 1;
     } else {
-        if start <= stop {
-            return zero;
-        } else {
-            let rn: i64 = ((((start - stop) - one) / -(step)) + one);
-            return rn;
+        if step < zero {
+            dir_tag = 2;
         }
     }
+    return match dir_tag {
+        1 => {
+            if start < stop {
+                ((((stop - start) - one) / step) + one)
+            } else {
+                zero
+            }
+        }
+        2 => {
+            if start > stop {
+                ((((start - stop) - one) / -(step)) + one)
+            } else {
+                zero
+            }
+        }
+        _ => zero,
+    };
 }
 
 pub fn range_at(start: i64, step: i64, idx: i64) -> i64 {
@@ -59,72 +66,70 @@ pub fn slice_clamp_start(length: i64, start: i64, step: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
     let neg1: i64 = (zero - one);
-    if step >= zero {
-        let mut sp: i64 = start;
-        if sp < zero {
-            sp += length;
-        }
-        if sp < zero {
-            return zero;
-        } else {
-            if sp > length {
-                return length;
-            } else {
-                return sp;
-            }
-        }
-    } else {
-        let mut sn: i64 = start;
-        if sn < zero {
-            sn += length;
-        }
-        if sn < neg1 {
-            return neg1;
-        } else {
-            if sn >= length {
-                let hi: i64 = (length - one);
-                return hi;
-            } else {
-                return sn;
-            }
-        }
+    let step_dir: i32 = if step >= zero { 0 } else { 1 };
+    let mut s: i64 = start;
+    if s < zero {
+        s += length;
     }
+    return match step_dir {
+        0 => {
+            if s < zero {
+                zero
+            } else {
+                if s > length {
+                    length
+                } else {
+                    s
+                }
+            }
+        }
+        _ => {
+            if s < neg1 {
+                neg1
+            } else {
+                if s >= length {
+                    (length - one)
+                } else {
+                    s
+                }
+            }
+        }
+    };
 }
 
 pub fn slice_clamp_stop(length: i64, stop: i64, step: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
     let neg1: i64 = (zero - one);
-    if step >= zero {
-        let mut ep: i64 = stop;
-        if ep < zero {
-            ep += length;
-        }
-        if ep < zero {
-            return zero;
-        } else {
-            if ep > length {
-                return length;
-            } else {
-                return ep;
-            }
-        }
-    } else {
-        let mut en: i64 = stop;
-        if en < zero {
-            en += length;
-        }
-        if en < neg1 {
-            return neg1;
-        } else {
-            if en >= length {
-                let hi: i64 = (length - one);
-                return hi;
-            } else {
-                return en;
-            }
-        }
+    let step_dir: i32 = if step >= zero { 0 } else { 1 };
+    let mut e: i64 = stop;
+    if e < zero {
+        e += length;
     }
+    return match step_dir {
+        0 => {
+            if e < zero {
+                zero
+            } else {
+                if e > length {
+                    length
+                } else {
+                    e
+                }
+            }
+        }
+        _ => {
+            if e < neg1 {
+                neg1
+            } else {
+                if e >= length {
+                    (length - one)
+                } else {
+                    e
+                }
+            }
+        }
+    };
 }
 
 pub fn slice_len(length: i64, start: i64, stop: i64, step: i64) -> i64 {
