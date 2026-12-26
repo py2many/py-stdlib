@@ -1,11 +1,62 @@
-# csv.py - CSV parsing and writing
+# csv.py - CSV parsing and writing backed by Static Python (Lean 4 verified) + Rust FFI
 
 """CSV parsing and writing.
 
 This module provides a CSV parser and writer.
 """
 
-from typing import Any, Dict, Iterable, List, Optional, Sequence, TextIO, Union
+import struct
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    TextIO,
+    Union,
+)
+
+from .._cffi_util import load_rust_ffi, take_buf
+
+_CSV_CDEF = """
+    ByteBuf py_csv_parse_row(
+        const uint8_t* line_ptr,
+        size_t line_len,
+        int64_t delim,
+        int64_t quote,
+        int64_t escape,
+        bool doublequote,
+        bool skipinitialspace,
+        int64_t quoting,
+        bool strict,
+        int64_t field_limit
+    );
+    bool py_csv_needs_quote(
+        const uint8_t* field_ptr,
+        size_t field_len,
+        int64_t delim,
+        int64_t quote,
+        const uint8_t* term_ptr,
+        size_t term_len
+    );
+    ByteBuf py_csv_format_field(
+        const uint8_t* field_ptr,
+        size_t field_len,
+        int64_t delim,
+        int64_t quote,
+        int64_t escape,
+        bool doublequote,
+        int64_t quoting,
+        bool is_numeric,
+        const uint8_t* term_ptr,
+        size_t term_len
+    );
+"""
+
+_ffi, _lib = load_rust_ffi(_CSV_CDEF)
+_UNPACK_U32 = struct.Struct("<I").unpack_from
 
 # Quoting styles
 QUOTE_MINIMAL = 0
@@ -66,9 +117,6 @@ class Dialect:
         self._skipinitialspace: bool = False
         self._strict: bool = False
 
-        # CPython's Dialect class uses properties with underscores for storage.
-        # We'll set them directly but provide properties for external access.
-
         if delimiter is not None:
             self._delimiter = delimiter
         if doublequote is not None:
@@ -101,13 +149,11 @@ class Dialect:
             self._quotechar is not None
             and (not isinstance(self._quotechar, str) or len(self._quotechar) != 1)
             and self._quotechar != ""
-        ):  # allow empty string for quotechar
+        ):
             raise TypeError(
                 "quotechar must be a single character string or None or an empty string"
             )
-        if (
-            self._quotechar == ""
-        ):  # Treat empty string as None for consistency internally for some checks
+        if self._quotechar == "":
             self._quotechar = None
 
         if not isinstance(self._quoting, int) or self._quoting not in [
@@ -123,7 +169,6 @@ class Dialect:
             raise TypeError("strict must be a boolean")
 
         if self._quoting == QUOTE_NONE and self._escapechar is None:
-            # This is not an error at dialect creation, but writer might raise error if problematic data is passed
             pass
         if self._quoting != QUOTE_NONE and self._quotechar is None:
             raise TypeError(
@@ -162,7 +207,6 @@ class Dialect:
     def strict(self) -> bool:
         return self._strict
 
-    # To allow Dialect instances to be used in **fmtparams style
     def _asdict(self) -> Dict[str, Any]:
         return {
             "delimiter": self.delimiter,
@@ -186,29 +230,24 @@ def register_dialect(
         raise TypeError("dialect name must be a string")
 
     if dialect is None and not fmtparams:
-        # CPython allows this for 'excel' and 'excel-tab' if not already registered,
-        # but the prompt implies error if neither dialect nor fmtparams given.
-        # For simplicity, let's require one or the other.
         raise Error("register_dialect requires either a dialect or keyword arguments")
 
     if dialect is not None:
         if isinstance(dialect, Dialect):
             d = dialect
-        elif isinstance(dialect, str):  # Name of an existing dialect to alias
-            d = get_dialect(dialect)  # This will use the new get_dialect
+        elif isinstance(dialect, str):
+            d = get_dialect(dialect)
         else:
             raise TypeError(
                 "dialect argument must be a Dialect instance or a string name of a registered dialect"
             )
 
-        if fmtparams:  # Override attributes of the passed dialect object
-            # Create a new Dialect based on the old one, then apply fmtparams
-            # This is safer than modifying the original dialect instance if it's shared
+        if fmtparams:
             base_params = d._asdict()
             base_params.update(fmtparams)
             d = Dialect(**base_params)
         _dialects[name] = d
-    else:  # No dialect object, create new from fmtparams
+    else:
         _dialects[name] = Dialect(**fmtparams)
 
 
@@ -233,7 +272,7 @@ def list_dialects() -> List[str]:
 
 
 # Predefined dialects
-register_dialect("excel", Dialect())  # Default Dialect values match Excel
+register_dialect("excel", Dialect())
 register_dialect("excel-tab", Dialect(delimiter="\t"))
 register_dialect("unix", Dialect(lineterminator="\n", quoting=QUOTE_ALL))
 
@@ -252,13 +291,7 @@ class Sniffer:
     def __init__(self) -> None:
         pass
 
-    def sniff(
-        self, sample: str, delimiters: Optional[str] = None
-    ) -> Dialect:  # Changed Type[Dialect] to Dialect
-        # For our implementation, returning a Dialect instance is more straightforward.
-        # The prompt says "Returns a Dialect instance (or a subclass)"
-        # Let's make it return a Dialect instance.
-
+    def sniff(self, sample: str, delimiters: Optional[str] = None) -> Dialect:
         if not sample:
             raise Error("Cannot sniff an empty sample")
 
@@ -275,26 +308,16 @@ class Sniffer:
         max_consistency = -1
 
         for delim_char in delimiters_to_try:
-            # Basic consistency check: count number of fields per line
-            possible_quotechars = ['"', "'"]  # Common quote chars
-
+            possible_quotechars = ['"', "'"]
             current_quotechar_candidate = None
 
             try:
-                # Attempt to parse first few lines with this delimiter
-                # This is a simplified sniffer. A real one is much more complex.
                 potential_dialect_params: Dict[str, Any] = {"delimiter": delim_char}
-
-                # Try to guess quotechar and quoting style
-                # Count quotechar occurrences to infer
                 quote_counts: Dict[str, int] = {q: 0 for q in possible_quotechars}
-                for line in lines[:5]:  # Sniff based on first few lines
+                for line in lines[:5]:
                     for qc in possible_quotechars:
                         quote_counts[qc] += line.count(qc)
 
-                # Simplistic: pick most frequent quotechar if it appears evenly
-                # (e.g., twice per quoted field, or overall even number implies pairs)
-                # This is very naive.
                 sorted_quotes = sorted(
                     quote_counts.items(), key=lambda item: item[1], reverse=True
                 )
@@ -305,7 +328,6 @@ class Sniffer:
                 ):
                     current_quotechar_candidate = sorted_quotes[0][0]
                     potential_dialect_params["quotechar"] = current_quotechar_candidate
-                    # Check for doublequote (naive: if " "" " or ' '' ' appears)
                     if (
                         current_quotechar_candidate + current_quotechar_candidate
                         in sample
@@ -313,31 +335,23 @@ class Sniffer:
                         potential_dialect_params["doublequote"] = True
                     else:
                         potential_dialect_params["doublequote"] = False
-                else:  # No clear quotechar or odd number, assume no quoting or minimal that's not obvious
+                else:
                     potential_dialect_params["quotechar"] = '"'
                     potential_dialect_params["quoting"] = QUOTE_MINIMAL
 
-                # This is where a mini-parser run would be beneficial
-                # For now, use a heuristic: consistent number of fields
                 first_line_fields = -1
                 line_consistency = 0
                 total_delim_count = 0
-                for i, line in enumerate(
-                    lines[:10]
-                ):  # Check consistency over more lines
-                    # A very simple split, doesn't respect quoting for now for sniffing delimiter
+                for i, line in enumerate(lines[:10]):
                     fields = line.split(delim_char)
                     total_delim_count += line.count(delim_char)
                     if i == 0:
                         first_line_fields = len(fields)
-                        if (
-                            first_line_fields > 1
-                        ):  # Need at least 2 fields to be meaningful
+                        if first_line_fields > 1:
                             line_consistency += 1
                     elif len(fields) == first_line_fields:
                         line_consistency += 1
 
-                # Score based on consistency and delimiter frequency
                 score = line_consistency * 10 + total_delim_count
                 if (
                     first_line_fields > 1
@@ -346,30 +360,21 @@ class Sniffer:
                 ):
                     max_consistency = score
                     best_dialect_params = potential_dialect_params
-                    best_dialect_params.setdefault("quotechar", '"')  # Ensure a default
+                    best_dialect_params.setdefault("quotechar", '"')
                     best_dialect_params.setdefault("doublequote", True)
-                    best_dialect_params.setdefault(
-                        "quoting", QUOTE_MINIMAL
-                    )  # Could be refined
-                    best_dialect_params.setdefault(
-                        "skipinitialspace", False
-                    )  # TODO: sniff this
+                    best_dialect_params.setdefault("quoting", QUOTE_MINIMAL)
+                    best_dialect_params.setdefault("skipinitialspace", False)
                     best_dialect_params.setdefault(
                         "lineterminator", "\r\n" if "\r\n" in sample else "\n"
                     )
-
-            except Exception:  # Broad exception if parsing attempt fails
+            except Exception:
                 continue
 
         if not best_dialect_params or max_consistency <= 0:
             raise Error("Could not determine delimiter")
 
-        # Create a Dialect instance. Sniffer in CPython returns a dialect *class*,
-        # but instance is fine here.
-        # Default strict to False for sniffed dialects usually.
         best_dialect_params.setdefault("strict", False)
-        best_dialect_params.setdefault("escapechar", None)  # TODO: sniff escapechar
-
+        best_dialect_params.setdefault("escapechar", None)
         return Dialect(**best_dialect_params)
 
     def has_header(self, sample: str) -> bool:
@@ -377,32 +382,21 @@ class Sniffer:
             return False
 
         lines = sample.splitlines()
-        if len(lines) < 2:  # Need at least two lines to compare
+        if len(lines) < 2:
             return False
 
         try:
-            # Sniff dialect first to parse header and data rows
-            # Use a restricted set of common delimiters for has_header's internal sniffing
             dialect = self.sniff(sample, delimiters=",;\t")
         except Error:
-            return False  # Cannot determine dialect, cannot reliably check for header
+            return False
 
-        # Read first two lines using the sniffed dialect
-        # Create a temporary reader instance
-        # The reader needs to be updated to accept Dialect objects
-
-        # Placeholder: until reader is updated, use simple split
-        # This is a rough heuristic.
         header_fields = lines[0].split(dialect.delimiter)
-
-        # Heuristic 1: Header fields are mostly non-numeric, data fields are more numeric
         numeric_header_fields = sum(
             1 for f in header_fields if self._is_numeric(f.strip(dialect.quotechar))
         )
 
-        # Check a few data lines
         data_lines_to_check = min(5, len(lines) - 1)
-        avg_numeric_data_fields = 0
+        avg_numeric_data_fields = 0.0
 
         if data_lines_to_check <= 0:
             return False
@@ -410,7 +404,7 @@ class Sniffer:
         for i in range(1, data_lines_to_check + 1):
             data_fields = lines[i].split(dialect.delimiter)
             if len(data_fields) != len(header_fields):
-                continue  # Inconsistent, less likely a header
+                continue
             avg_numeric_data_fields += sum(
                 1
                 for f in data_fields
@@ -419,22 +413,14 @@ class Sniffer:
 
         avg_numeric_data_fields /= data_lines_to_check
 
-        # Heuristic 2: Content of header cells differs significantly from data cells
-        # (e.g. header is string, data is number; or header is capitalized differently)
-        # This is very basic: if header has fewer numbers than data rows on average.
         if numeric_header_fields < (
             len(header_fields) / 2
         ) and avg_numeric_data_fields > (len(header_fields) / 2):
             return True
-        if (
-            numeric_header_fields == 0 and avg_numeric_data_fields > 0
-        ):  # Header purely text, data has some numbers
+        if numeric_header_fields == 0 and avg_numeric_data_fields > 0:
             return True
 
-        # Heuristic 3: Header fields are often shorter and may not be quoted
-        # (This is too complex for a simple sniffer without full parsing)
-
-        return False  # Default to no header if heuristics are not strong
+        return False
 
     def _is_numeric(self, value: str) -> bool:
         if not value:
@@ -446,170 +432,85 @@ class Sniffer:
             return False
 
 
-def reader(
-    csvfile: Iterable[str], dialect: _DialectLike = "excel", **fmtparams: Any
-) -> Iterable[List[str]]:
-    d = get_dialect(dialect)
-    # Override dialect attributes with fmtparams
-    # Create a new Dialect instance if fmtparams are present
-    if fmtparams:
-        merged_params = d._asdict()
-        merged_params.update(fmtparams)
-        d = Dialect(**merged_params)
+class reader(Iterator[List[str]]):
+    """CSV reader backed by Lean 4 verified Static Python `csv_mod` via Rust FFI."""
 
-    # Use dialect attributes
-    delimiter = d.delimiter
-    doublequote = d.doublequote
-    escapechar = d.escapechar
-    quotechar = d.quotechar
-    quoting = d.quoting
-    skipinitialspace = d.skipinitialspace
-    lineterminator = d.lineterminator
-    # strict = d.strict # TODO: Use strict mode
+    def __init__(
+        self, csvfile: Iterable[str], dialect: _DialectLike = "excel", **fmtparams: Any
+    ) -> None:
+        d = get_dialect(dialect)
+        if fmtparams:
+            merged_params = d._asdict()
+            merged_params.update(fmtparams)
+            d = Dialect(**merged_params)
+        self.dialect = d
+        self._iter = iter(csvfile) if csvfile else iter(())
+        self.line_num = 0
+        self._row_num = 0
 
-    if not csvfile:
-        return
+    def __iter__(self) -> "reader":
+        return self
 
-    # Parser states
-    START_FIELD = 0
-    IN_FIELD = 1
-    IN_QUOTED_FIELD = 2
-    AFTER_QUOTED_FIELD = 3
-    ESCAPE = 4
+    def __next__(self) -> List[str]:
+        row_str_orig = next(self._iter)
+        row_num = self._row_num
+        self._row_num += 1
+        self.line_num += 1
 
-    for row_num, row_str_orig in enumerate(csvfile):
-        # field_size_limit check
-        if len(row_str_orig) > _field_size_limit:
-            raise Error(f"field larger than field limit ({_field_size_limit})")
+        d = self.dialect
+        limit = _field_size_limit
+        if len(row_str_orig) > limit:
+            raise Error(f"field larger than field limit ({limit})")
 
-        row_str = row_str_orig.rstrip(
-            lineterminator
-        )  # Reader should use dialect's lineterminator
+        row_str = row_str_orig.rstrip(d.lineterminator)
+        raw = row_str.encode("utf-8")
+        delim_code = ord(d.delimiter)
+        quote_code = ord(d.quotechar) if d.quotechar is not None else -1
+        escape_code = ord(d.escapechar) if d.escapechar is not None else -1
+
+        buf = _lib.py_csv_parse_row(  # type: ignore[attr-defined]
+            raw,
+            len(raw),
+            delim_code,
+            quote_code,
+            escape_code,
+            bool(d.doublequote),
+            bool(d.skipinitialspace),
+            int(d.quoting),
+            bool(d.strict),
+            int(limit),
+        )
+        data, err = take_buf(_ffi, _lib, buf)
+        if err != 0:
+            if err == 1:
+                raise Error(f"field larger than field limit ({limit})")
+            if err == 2:
+                raise Error(f"delimiter expected after '{d.quotechar}'")
+            if err == 3:
+                ch = data.decode("utf-8", "replace")
+                raise Error(
+                    f"malformed CSV row {row_num}: character '{ch}' found after quoted field without delimiter"
+                )
+            if err == 4:
+                raise Error("unclosed quote")
+            if err == 5:
+                raise Error("unexpected end of data - incomplete escape sequence")
+            raise Error(data.decode("utf-8", "replace"))
 
         fields: List[str] = []
-        current_field: str = ""
-
-        state = START_FIELD
-        previous_state_for_escape = IN_FIELD
-
-        idx = 0
-        len_row = len(row_str)
-
-        while idx < len_row:
-            char = row_str[idx]
-
-            # Field size limit check within a field - more complex
-            # CPython checks this per field, not per line.
-            # This requires accumulating current_field then checking.
-            # Simplified: check per line above, and after field accumulation below.
-
-            if state == START_FIELD:
-                current_field = ""
-                if skipinitialspace and char.isspace():
-                    idx += 1
-                    continue
-
-                if char == quotechar and quoting != QUOTE_NONE:
-                    state = IN_QUOTED_FIELD
-                    previous_state_for_escape = IN_QUOTED_FIELD
-                elif escapechar and char == escapechar:
-                    previous_state_for_escape = IN_FIELD
-                    state = ESCAPE
-                elif char == delimiter:
-                    fields.append(current_field)
-                    if (
-                        len(current_field) > _field_size_limit
-                    ):  # Check after field is formed
-                        raise Error(
-                            f"field larger than field limit ({_field_size_limit})"
-                        )
-                else:
-                    current_field += char
-                    state = IN_FIELD
-                    previous_state_for_escape = IN_FIELD
-
-            elif state == IN_FIELD:
-                if (
-                    escapechar
-                    and char == escapechar
-                    and (quoting == QUOTE_NONE or not quotechar)
-                ):
-                    previous_state_for_escape = IN_FIELD
-                    state = ESCAPE
-                elif char == delimiter:
-                    fields.append(current_field)
-                    if len(current_field) > _field_size_limit:
-                        raise Error(
-                            f"field larger than field limit ({_field_size_limit})"
-                        )
-                    state = START_FIELD
-                else:
-                    current_field += char
-
-            elif state == IN_QUOTED_FIELD:
-                if escapechar and char == escapechar:
-                    previous_state_for_escape = IN_QUOTED_FIELD
-                    state = ESCAPE
-                elif char == quotechar:
-                    if doublequote:
-                        if idx + 1 < len_row and row_str[idx + 1] == quotechar:
-                            if quotechar is not None:
-                                current_field += quotechar
-                            idx += 1
-                        else:
-                            state = AFTER_QUOTED_FIELD
-                    else:
-                        state = AFTER_QUOTED_FIELD
-                else:
-                    current_field += char
-
-            elif state == AFTER_QUOTED_FIELD:
-                if char == delimiter:
-                    fields.append(current_field)
-                    if len(current_field) > _field_size_limit:
-                        raise Error(
-                            f"field larger than field limit ({_field_size_limit})"
-                        )
-                    state = START_FIELD
-                elif char.isspace():
-                    pass
-                else:
-                    if d.strict:
-                        raise Error(f"delimiter expected after '{quotechar}'")
-                    # If not strict, CPython CSV often appends this char to the field or starts a new unquoted field.
-                    # This behavior is complex. For simplicity, we'll be strict or error-prone here.
-                    # Let's assume for now it's an error if strict, or append to field if not (though might be wrong for some cases)
-                    # current_field += char # This is one interpretation of non-strict.
-                    # state = IN_FIELD
-                    raise Error(
-                        f"malformed CSV row {row_num}: character '{char}' found after quoted field without delimiter"
-                    )
-
-            elif state == ESCAPE:
-                current_field += char
-                state = previous_state_for_escape
-
-            if len(current_field) > _field_size_limit:  # Intermediate check
-                raise Error(f"field larger than field limit ({_field_size_limit})")
-
-            idx += 1
-
-        if state == IN_QUOTED_FIELD:
-            if d.strict or not (
-                escapechar and row_str.endswith(escapechar)
-            ):  # CPython behavior for unclosed quote
-                raise Error("unclosed quote")
-        if state == ESCAPE:
-            raise Error("unexpected end of data - incomplete escape sequence")
-
-        fields.append(current_field)
-        if len(current_field) > _field_size_limit:
-            raise Error(f"field larger than field limit ({_field_size_limit})")
-
-        yield fields
+        pos = 0
+        n = len(data)
+        while pos < n:
+            (flen,) = _UNPACK_U32(data, pos)
+            pos += 4
+            fields.append(data[pos : pos + flen].decode("utf-8"))
+            pos += flen
+        return fields
 
 
 class writer:
+    """CSV writer backed by Lean 4 verified Static Python `csv_mod` via Rust FFI."""
+
     def __init__(
         self, csvfile: TextIO, dialect: _DialectLike = "excel", **fmtparams: Any
     ):
@@ -622,9 +523,7 @@ class writer:
         else:
             self.dialect = d
 
-        # Validate dialect parameters for writer context
         if self.dialect.quoting == QUOTE_NONE and not self.dialect.escapechar:
-            # Defer error to writerow if problematic field encountered
             pass
         if self.dialect.quoting != QUOTE_NONE and self.dialect.quotechar is None:
             raise Error(
@@ -632,110 +531,162 @@ class writer:
             )
 
     def writerow(self, row: _Row) -> None:
-        # Use self.dialect attributes
-        delimiter = self.dialect.delimiter
-        quotechar = self.dialect.quotechar
-        escapechar = self.dialect.escapechar
-        doublequote = self.dialect.doublequote
-        lineterminator = self.dialect.lineterminator
-        quoting = self.dialect.quoting
+        d = self.dialect
+        delim_code = ord(d.delimiter)
+        quote_code = ord(d.quotechar) if d.quotechar is not None else -1
+        escape_code = ord(d.escapechar) if d.escapechar is not None else -1
+        term_bytes = d.lineterminator.encode("utf-8")
 
         processed_fields: List[str] = []
         for field_obj in row:
             if field_obj is None:
                 field_str = ""
+                is_numeric = False
+            elif isinstance(field_obj, bool):
+                field_str = str(field_obj)
+                is_numeric = False
             elif isinstance(field_obj, float):
                 field_str = repr(field_obj)
+                is_numeric = True
+            elif isinstance(field_obj, int):
+                field_str = str(field_obj)
+                is_numeric = True
             else:
                 field_str = str(field_obj)
+                is_numeric = False
 
-            needs_quoting = False
-            if quoting == QUOTE_ALL:
-                if quotechar is None:
-                    raise Error("quotechar must be set for QUOTE_ALL")
-                needs_quoting = True
-            elif quoting == QUOTE_MINIMAL:
-                if quotechar and (
-                    delimiter in field_str
-                    or quotechar in field_str
-                    or any(c in field_str for c in lineterminator)
-                ):
-                    needs_quoting = True
-            elif quoting == QUOTE_NONNUMERIC:
-                if quotechar is None:
-                    raise Error("quotechar must be set for QUOTE_NONNUMERIC")
-                # Check for boolean first since isinstance(bool, int) is True
-                if isinstance(field_obj, bool) or not isinstance(
-                    field_obj, (int, float)
-                ):
-                    needs_quoting = True
-                else:
-                    if quotechar and (
-                        delimiter in field_str
-                        or quotechar in field_str
-                        or any(c in field_str for c in lineterminator)
-                    ):
-                        needs_quoting = True
-            elif quoting == QUOTE_NONE:
-                if escapechar:
-                    temp_field = field_str.replace(escapechar, escapechar * 2)
-                    temp_field = temp_field.replace(delimiter, escapechar + delimiter)
-                    if quotechar:  # Treat quotechar as data char to be escaped
-                        temp_field = temp_field.replace(
-                            quotechar, escapechar + quotechar
-                        )
-                    processed_fields.append(temp_field)
-                    continue
-                else:
-                    if (
-                        delimiter in field_str
-                        or (quotechar and quotechar in field_str)
-                        or any(c in field_str for c in lineterminator)
-                    ):
-                        raise Error(
-                            "delimiter or quotechar found in field, but escapechar is not set for QUOTE_NONE"
-                        )
-                    processed_fields.append(field_str)
-                    continue
+            fb = field_str.encode("utf-8")
+            buf = _lib.py_csv_format_field(  # type: ignore[attr-defined]
+                fb,
+                len(fb),
+                delim_code,
+                quote_code,
+                escape_code,
+                bool(d.doublequote),
+                int(d.quoting),
+                bool(is_numeric),
+                term_bytes,
+                len(term_bytes),
+            )
+            data, err = take_buf(_ffi, _lib, buf)
+            if err != 0:
+                raise Error(data.decode("utf-8", "replace"))
+            processed_fields.append(data.decode("utf-8"))
 
-            if needs_quoting and quotechar:
-                escaped_field = field_str  # Start with the original field
-                if doublequote:
-                    escaped_field = escaped_field.replace(quotechar, quotechar * 2)
-                elif escapechar:
-                    escaped_field = escaped_field.replace(escapechar, escapechar * 2)
-                    escaped_field = escaped_field.replace(
-                        quotechar, escapechar + quotechar
-                    )
-                else:
-                    # This case means quotechar is in field, needs_quoting is true,
-                    # but no mechanism (doublequote=F, escapechar=None) to escape it.
-                    if quotechar in field_str:
-                        raise Error(
-                            "quotechar found in field, but no escape mechanism (doublequote=False, escapechar=None)"
-                        )
-
-                processed_fields.append(quotechar + escaped_field + quotechar)
-            else:
-                processed_fields.append(field_str)
-
-        self.csvfile.write(delimiter.join(processed_fields) + lineterminator)
+        self.csvfile.write(d.delimiter.join(processed_fields) + d.lineterminator)
 
     def writerows(self, rows: Iterable[_Row]) -> None:
         for row in rows:
             self.writerow(row)
 
 
-# For DictReader, DictWriter - not part of this subtask
-# class DictReader(reader): ...
-# class DictWriter(writer): ...
+class DictReader:
+    """CPython-compatible CSV reader that maps each row to a dict."""
 
-# Make main functions available at module level like CPython's csv
-# (reader and writer are already functions/classes at module level)
-# list_dialects, register_dialect etc. are already at module level.
-# Error, QUOTE_* constants are at module level.
-# field_size_limit is at module level.
-# Sniffer is a class.
+    def __init__(
+        self,
+        f: Iterable[str],
+        fieldnames: Optional[Sequence[str]] = None,
+        restkey: Any = None,
+        restval: Any = None,
+        dialect: _DialectLike = "excel",
+        *args: Any,
+        **kwds: Any,
+    ) -> None:
+        self._fieldnames: Optional[List[str]] = (
+            list(fieldnames) if fieldnames is not None else None
+        )
+        self.restkey = restkey
+        self.restval = restval
+        self.reader = reader(f, dialect, *args, **kwds)
+        self.dialect = self.reader.dialect
+        self.line_num = 0
+
+    def __iter__(self) -> "DictReader":
+        return self
+
+    @property
+    def fieldnames(self) -> Optional[List[str]]:
+        if self._fieldnames is None:
+            try:
+                self._fieldnames = next(self.reader)
+            except StopIteration:
+                pass
+        self.line_num = self.reader.line_num
+        return self._fieldnames
+
+    @fieldnames.setter
+    def fieldnames(self, value: Optional[Sequence[str]]) -> None:
+        self._fieldnames = list(value) if value is not None else None
+
+    def __next__(self) -> Dict[Any, Any]:
+        if self.line_num == 0:
+            # Used only for its side effect to populate fieldnames from header.
+            _ = self.fieldnames
+        row = next(self.reader)
+        self.line_num = self.reader.line_num
+
+        while row == []:
+            row = next(self.reader)
+            self.line_num = self.reader.line_num
+
+        names = self.fieldnames
+        if names is None:
+            return {}
+
+        d: Dict[Any, Any] = dict(zip(names, row))
+        lf = len(names)
+        lr = len(row)
+        if lf < lr:
+            d[self.restkey] = row[lf:]
+        elif lf > lr:
+            for key in names[lr:]:
+                d[key] = self.restval
+        return d
+
+
+class DictWriter:
+    """CPython-compatible CSV writer that writes dicts as rows."""
+
+    def __init__(
+        self,
+        f: TextIO,
+        fieldnames: Sequence[str],
+        restval: Any = "",
+        extrasaction: str = "raise",
+        dialect: _DialectLike = "excel",
+        *args: Any,
+        **kwds: Any,
+    ) -> None:
+        self.fieldnames = list(fieldnames)
+        self.restval = restval
+        if extrasaction.lower() not in ("raise", "ignore"):
+            raise ValueError(
+                f"extrasaction ({extrasaction}) must be 'raise' or 'ignore'"
+            )
+        self.extrasaction = extrasaction
+        self.writer = writer(f, dialect, *args, **kwds)
+
+    def writeheader(self) -> Any:
+        header = dict(zip(self.fieldnames, self.fieldnames))
+        return self.writerow(header)
+
+    def _dict_to_list(self, rowdict: Dict[Any, Any]) -> List[Any]:
+        if self.extrasaction == "raise":
+            wrong_fields = rowdict.keys() - self.fieldnames
+            if wrong_fields:
+                raise ValueError(
+                    "dict contains fields not in fieldnames: "
+                    + ", ".join([repr(x) for x in wrong_fields])
+                )
+        return [rowdict.get(key, self.restval) for key in self.fieldnames]
+
+    def writerow(self, rowdict: Dict[Any, Any]) -> Any:
+        return self.writer.writerow(self._dict_to_list(rowdict))
+
+    def writerows(self, rowdicts: Iterable[Dict[Any, Any]]) -> Any:
+        return self.writer.writerows(map(self._dict_to_list, rowdicts))
+
 
 __all__ = [
     "QUOTE_MINIMAL",
@@ -744,6 +695,8 @@ __all__ = [
     "QUOTE_NONE",
     "Error",
     "Dialect",
+    "DictReader",
+    "DictWriter",
     "Sniffer",
     "reader",
     "writer",
@@ -752,6 +705,4 @@ __all__ = [
     "get_dialect",
     "list_dialects",
     "field_size_limit",
-    # Not including DictReader, DictWriter, __version__ for now
 ]
-# __version__ = "1.0" # Optional: if versioning is desired.

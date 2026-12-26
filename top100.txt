@@ -1,0 +1,32 @@
+
+Core built-ins (50)
+
+• I/O & formatting: print(), input(), open(), format(), repr(), ascii()
+• Types & constructors: int(), float(), complex(), bool(), str(), bytes(), bytearray(), memoryview(), list(), tuple(), dict(), set(), frozenset()
+• Math & numbers: abs(), round(), min(), max(), sum(), pow(), divmod()
+• Characters & bases: ord(), chr(), bin(), oct(), hex()
+• Iteration & sequences: len(), range(), enumerate(), zip(), iter(), next(), sorted(), reversed(), map(), filter(), all(), any(), slice()
+• Objects & introspection: type(), isinstance(), issubclass(), getattr(), setattr(), hasattr(), callable()
+
+Files, paths & OS (12)
+
+• pathlib: Path(), Path.read_text(), Path.write_text(), Path.exists(), Path.iterdir(), Path.glob()
+• os & shutil: os.getenv(), os.listdir(), os.makedirs(), os.remove(), shutil.copy2(), shutil.rmtree()
+
+Data formats, text & hashing (12)
+
+• json & csv: json.loads(), json.dumps(), json.load(), json.dump(), csv.reader(), csv.DictReader()
+• re: re.search(), re.match(), re.findall(), re.sub(), re.compile()
+• hashlib: hashlib.sha256()
+
+Containers, iteration & functional helpers (14)
+
+• collections: Counter(), defaultdict(), deque(), namedtuple()
+• itertools: chain(), islice(), product(), permutations(), combinations(), groupby()
+• functools & copy: lru_cache(), partial(), reduce(), copy.deepcopy()
+
+Time, math, randomness & concurrency (12)
+
+• datetime & time: datetime.now(), datetime.fromisoformat(), timedelta(), time.time(), time.sleep()
+• math & random: math.sqrt(), math.floor(), math.ceil(), math.isclose(), random.randint(), random.choice()
+• subprocess: subprocess.run()

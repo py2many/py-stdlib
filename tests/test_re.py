@@ -1,5 +1,8 @@
+import time
+
 import pytest
 
+from stdlib import re
 from stdlib.re import CompiledRegex
 
 
@@ -45,18 +48,14 @@ def test_match_case_sensitive(regex_matcher):
 
 
 def test_match_with_anchors(regex_matcher):
-    """Test matching with start (^) and end ($) anchors."""
-    # These tests should pass because std::regex_match enforces full-string matching
-    assert (
-        regex_matcher(r"start", "start of the text") == False
-    )  # "start" is not the full string
-    assert (
-        regex_matcher(r"end", "text ends with end") == False
-    )  # "end" is not the full string
-    assert regex_matcher(r"exact", "exact") == True  # "exact" is the full string
-    assert (
-        regex_matcher(r"exact", "not exact") == False
-    )  # "not exact" is not the full string
+    """Test matching with CPython prefix semantics and anchors (^ and $)."""
+    # CPython re.match checks for a match at the beginning of the string
+    assert regex_matcher(r"start", "start of the text") == True
+    assert regex_matcher(r"end", "text ends with end") == False
+    assert regex_matcher(r"exact", "exact") == True
+    assert regex_matcher(r"exact", "not exact") == False
+    assert regex_matcher(r"^exact$", "exact") == True
+    assert regex_matcher(r"^exact$", "exact!") == False
 
 
 # Test valid regex compilation and matching
@@ -96,15 +95,16 @@ def test_release_compiled():
     regex = CompiledRegex(r"\w+")  # Compile a regex pattern for word characters
     assert regex.match("word") is True  # Should match
     del regex  # Release the compiled regex
-    # No direct way to test if the C++ object was released, but this ensures no crashes
 
 
 # Test edge cases
 def test_edge_cases():
-    # Empty pattern
+    # Empty pattern matches at start of any string (CPython semantics)
     regex = CompiledRegex(r"")
-    assert regex.match("") is True  # Should match empty string
-    assert regex.match("a") is False  # Expected behavior of std::regex
+    assert regex.match("") is True
+    assert regex.match("a") is True
+    assert regex.fullmatch("") is True
+    assert regex.fullmatch("a") is False
 
     # Complex pattern
     regex = CompiledRegex(
@@ -181,3 +181,69 @@ def test_sub_empty_string(compiled_regex):
 def test_invalid_regex_pattern():
     with pytest.raises(ValueError):
         CompiledRegex(r"*invalid")  # Invalid regex pattern should raise ValueError
+    with pytest.raises(ValueError):
+        CompiledRegex(r"(unclosed")
+    with pytest.raises(ValueError):
+        CompiledRegex(r"stray)")
+    with pytest.raises(ValueError):
+        CompiledRegex(r"a{5,2}")
+    with pytest.raises(ValueError):
+        CompiledRegex(r"a{abc}")
+
+
+# ── Module-level API & Thompson NFA tests ────────────────────────
+
+
+def test_module_level_apis():
+    p = re.compile(r"(cat|dog)+")
+    assert p.match("catdog!") is True
+    assert p.fullmatch("catdog") is True
+    assert p.fullmatch("catdog!") is False
+
+    assert re.fullmatch(r"\d{3}", "123") is True
+    assert re.fullmatch(r"\d{3}", "1234") is False
+    assert re.search(r"cat|dog", "my dog ran") == "dog"
+    assert re.search(r"cat|dog", "my bird ran") is None
+    assert re.findall(r"cat|dog", "cat and dog and cat") == ["cat", "dog", "cat"]
+    assert re.sub(r"cat|dog", "pet", "cat and dog") == "pet and pet"
+
+
+def test_quantifiers_and_classes():
+    assert re.findall(r"a{2,4}", "a aa aaa aaaa aaaaa") == [
+        "aa",
+        "aaa",
+        "aaaa",
+        "aaaa",
+    ]
+    assert re.findall(r"[^0-9]+", "a1b23cd4") == ["a", "b", "cd"]
+    assert re.findall(r"\s+", "a  b\tc\nd") == ["  ", "\t", "\n"]
+    assert re.fullmatch(r"[a-z]{2,}", "hi") is True
+    assert re.fullmatch(r"[a-z]{2,}", "h") is False
+    assert re.fullmatch(r"a\.b\-c", "a.b-c") is True
+    assert re.fullmatch(r"a\.b\-c", "axb-c") is False
+    assert re.fullmatch(r"(?:foo|bar)\d?", "bar7") is True
+    assert re.fullmatch(r"a.c", "a\nc") is False
+
+
+def test_zero_length_matches():
+    assert re.findall(r"a*", "bb") == ["", "", ""]
+    assert re.sub(r"a*", "X", "bb") == "XbXbX"
+    assert re.findall(r"a*", "aba") == ["a", "", "a", ""]
+    assert re.search(r"", "abc") == ""
+
+
+def test_utf8_and_redos_resistance():
+    # Unicode wildcard matching must preserve valid UTF-8
+    assert re.search(r"c.f", "café") == "caf"
+    assert re.search(r"caf.", "café!") == "café"
+    assert re.findall(r".", "aéb") == ["a", "é", "b"]
+
+    # Classic catastrophic backtracking input: (a?)^25 + a^25 on "a"^25
+    # Thompson NFA guarantees O(states * len(text)) linear time!
+    n = 25
+    pattern = ("a?" * n) + ("a" * n)
+    text = "a" * n
+    t0 = time.monotonic()
+    assert re.fullmatch(pattern, text) is True
+    elapsed = time.monotonic() - t0
+    assert elapsed < 1.0, f"NFA took too long: {elapsed:.3f}s"

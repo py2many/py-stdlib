@@ -1,175 +1,190 @@
-import ctypes
-import os  # for strerrno
-from typing import Generator, List, Tuple
+"""OS operations backed by Rust `std::fs` / `std::env` FFI."""
+
+from __future__ import annotations
+
+import struct
+from typing import Generator, List, Optional, Tuple, Union
 
 from stdlib import pathlib
-from stdlib._os_types import libc
 
-# Define the constants for permissions
+from ._cffi_util import load_rust_ffi, take_buf, take_str
+
+_CDEF = """
+    ByteBuf py_os_getenv(const uint8_t* key_ptr, size_t key_len, int* found_out);
+    ByteBuf py_os_listdir(const uint8_t* ptr, size_t len);
+    ByteBuf py_os_mkdir(const uint8_t* ptr, size_t len, uint32_t mode);
+    ByteBuf py_os_makedirs(const uint8_t* ptr, size_t len, uint32_t mode, int exist_ok);
+    ByteBuf py_os_rmdir(const uint8_t* ptr, size_t len);
+    ByteBuf py_os_remove(const uint8_t* ptr, size_t len);
+    ByteBuf py_os_rename(const uint8_t* src_ptr, size_t src_len, const uint8_t* dst_ptr, size_t dst_len);
+    ByteBuf py_os_chdir(const uint8_t* ptr, size_t len);
+    ByteBuf py_os_getcwd(void);
+"""
+
+_ffi, _lib = load_rust_ffi(_CDEF)
+
+# Permission bit constants
 S_IRWXU = 0o700
 S_IRWXG = 0o070
 S_IRWXO = 0o007
 
+PathLike = Union[str, pathlib.Path]
 
-def mkdir(path: str, mode=S_IRWXU | S_IRWXG | S_IRWXO) -> int:
+
+def _fspath_str(p) -> str:
+    if isinstance(p, str):
+        return p
+    if hasattr(p, "__fspath__"):
+        res = p.__fspath__()
+        if isinstance(res, bytes):
+            return res.decode("utf-8")
+        return res
+    return str(p)
+
+
+def _decode_byte_list(data: bytes) -> List[bytes]:
+    if len(data) < 4:
+        return []
+    (count,) = struct.unpack_from("<I", data, 0)
+    pos = 4
+    out: List[bytes] = []
+    for _ in range(count):
+        (n,) = struct.unpack_from("<I", data, pos)
+        pos += 4
+        out.append(data[pos : pos + n])
+        pos += n
+    return out
+
+
+def _check_err(err: int, msg: str, path: str = "") -> None:
+    if err != 0:
+        if path:
+            raise OSError(err, msg, path)
+        raise OSError(err, msg)
+
+
+def getenv(key: str, default: Optional[str] = None) -> Optional[str]:
+    """Return the value of environment variable `key`, or `default` if unset."""
+    kb = key.encode("utf-8")
+    found = _ffi.new("int[1]")
+    val, err = take_str(_ffi, _lib, _lib.py_os_getenv(kb, len(kb), found))
+    if err != 0:
+        _check_err(err, val)
+    if found[0] == 0:
+        return default
+    return val
+
+
+def mkdir(path: PathLike, mode: int = S_IRWXU | S_IRWXG | S_IRWXO) -> None:
+    """Create a directory."""
+    ps = _fspath_str(path)
+    pb = ps.encode("utf-8")
+    msg, err = take_str(_ffi, _lib, _lib.py_os_mkdir(pb, len(pb), mode))
+    _check_err(err, msg, ps)
+
+
+def makedirs(name: PathLike, mode: int = 0o777, exist_ok: bool = False) -> None:
+    """Super-mkdir; create leaf directory and all intermediate ones."""
+    ps = _fspath_str(name)
+    pb = ps.encode("utf-8")
+    msg, err = take_str(
+        _ffi, _lib, _lib.py_os_makedirs(pb, len(pb), mode, 1 if exist_ok else 0)
+    )
+    _check_err(err, msg, ps)
+
+
+def rmdir(path: PathLike) -> None:
+    """Remove a directory."""
+    ps = _fspath_str(path)
+    pb = ps.encode("utf-8")
+    msg, err = take_str(_ffi, _lib, _lib.py_os_rmdir(pb, len(pb)))
+    _check_err(err, msg, ps)
+
+
+def remove(path: PathLike) -> None:
+    """Remove a file."""
+    ps = _fspath_str(path)
+    pb = ps.encode("utf-8")
+    msg, err = take_str(_ffi, _lib, _lib.py_os_remove(pb, len(pb)))
+    _check_err(err, msg, ps)
+
+
+def rename(src: PathLike, dst: PathLike) -> None:
+    """Rename a file or directory."""
+    ss = _fspath_str(src)
+    ds = _fspath_str(dst)
+    sb = ss.encode("utf-8")
+    db = ds.encode("utf-8")
+    msg, err = take_str(_ffi, _lib, _lib.py_os_rename(sb, len(sb), db, len(db)))
+    _check_err(err, msg, ss)
+
+
+def listdir(path: PathLike = ".") -> Union[List[str], List[pathlib.Path]]:
+    """Return a list of entries in `path`.
+
+    Supports both `str` (-> `List[str]`, matching CPython) and `stdlib.pathlib.Path`
+    (-> `List[pathlib.Path]`, preserving existing `tests/test_os.py` contract).
     """
-    Create a directory.
-
-    :param path: The path to the directory to create.
-    :param mode: The permissions to use for the new directory.
-    :return: 0 on success, -1 on failure.
-    """
-    # Convert the path to bytes
-    path_bytes = path.encode("utf-8")
-    # Call the mkdir function
-    result = libc.mkdir(path_bytes, mode)
-    # Check for errors
-    if result == -1:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    return result
+    is_path_obj = isinstance(path, pathlib.Path)
+    ps = _fspath_str(path)
+    pb = ps.encode("utf-8")
+    data, err = take_buf(_ffi, _lib, _lib.py_os_listdir(pb, len(pb)))
+    if err != 0:
+        _check_err(err, data.decode("utf-8", errors="replace"), ps)
+    names = [
+        b.decode("utf-8", errors="surrogateescape") for b in _decode_byte_list(data)
+    ]
+    if is_path_obj:
+        return [pathlib.Path(n) for n in names]
+    return names
 
 
-def rmdir(path: str) -> int:
-    """
-    Remove a directory.
-
-    :param path: The path to the directory to remove.
-    :return: 0 on success, -1 on failure.
-    """
-    # Convert the path to bytes
-    path_bytes = path.encode("utf-8")
-    # Call the rmdir function
-    result = libc.rmdir(path_bytes)
-    # Check for errors
-    if result == -1:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    return result
-
-
-def remove(path: str) -> int:
-    """
-    Remove a file.
-
-    :param path: The path to the file to remove.
-    :return: 0 on success, -1 on failure.
-    """
-    # Convert the path to bytes
-    path_bytes = path.encode("utf-8")
-    # Call the unlink function
-    result = libc.unlink(path_bytes)
-    # Check for errors
-    if result == -1:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    return result
-
-
-def rename(src: str, dst: str) -> int:
-    """
-    Rename a file or directory.
-
-    :param src: The source path.
-    :param dst: The destination path.
-    :return: 0 on success, -1 on failure.
-    """
-    # Convert the paths to bytes
-    src_bytes = src.encode("utf-8")
-    dst_bytes = dst.encode("utf-8")
-    # Call the rename function
-    result = libc.rename(src_bytes, dst_bytes)
-    # Check for errors
-    if result == -1:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    return result
-
-
-def listdir(path: pathlib.Path) -> List[pathlib.Path]:
-    """
-    Return a list of files and directories in the given path.
-
-    :param path: The path to the directory to list.
-    :return: A list of files and directories.
-    """
-    # Convert the path to bytes
-    path_bytes = str(path).encode("utf-8")
-    # Open the directory
-    dir_p = libc.opendir(path_bytes)
-    if dir_p is None:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    try:
-        # Read the directory entries
-        entries = []
-        while True:
-            entry_p = libc.readdir(dir_p)
-            if not entry_p:
-                break
-            entry = entry_p.contents
-            entry_name = entry.d_name.decode("utf-8")
-            if entry_name != "." and entry_name != "..":
-                entries.append(pathlib.Path(entry_name))
-    finally:
-        # Close the directory
-        libc.closedir(dir_p)
-    return entries
-
-
-def walk(top: str) -> Generator[Tuple[str, List[str], List[str]], None, None]:
-    """Recursively walk a directory tree using libc."""
-    dirs = []
-    files = []
-
-    # List the directory contents
-    top_path = pathlib.Path(top)
-    for name in listdir(top_path):
+def walk(top: PathLike) -> Generator[Tuple[str, List[str], List[str]], None, None]:
+    """Recursively walk a directory tree."""
+    top_str = _fspath_str(top)
+    top_path = pathlib.Path(top_str)
+    dirs: List[str] = []
+    files: List[str] = []
+    for name in listdir(top_str):
+        assert isinstance(name, str)
         full_path = top_path / name
         if full_path.is_dir():
             dirs.append(name)
         else:
             files.append(name)
-
-    # Yield the current directory's results
-    yield top, dirs, files
-
-    # Recurse into subdirectories
+    yield top_str, dirs, files
     for dir_name in dirs:
-        new_top = top_path / dir_name
-        yield from walk(new_top)
+        yield from walk(str(top_path / dir_name))
 
 
-def chdir(path: str) -> None:
-    """
-    Change the current working directory.
-
-    :param path: The path to the new current working directory.
-    :return: None
-    """
-    # Convert the path to bytes
-    path_bytes = path.encode("utf-8")
-    # Call the chdir function
-    result = libc.chdir(path_bytes)
-    # Check for errors
-    if result == -1:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
+def chdir(path: PathLike) -> None:
+    """Change the current working directory."""
+    ps = _fspath_str(path)
+    pb = ps.encode("utf-8")
+    msg, err = take_str(_ffi, _lib, _lib.py_os_chdir(pb, len(pb)))
+    _check_err(err, msg, ps)
 
 
 def getcwd() -> str:
-    """
-    Return the current working directory.
+    """Return the current working directory."""
+    data, err = take_buf(_ffi, _lib, _lib.py_os_getcwd())
+    if err != 0:
+        _check_err(err, data.decode("utf-8", errors="replace"))
+    return data.decode("utf-8", errors="surrogateescape")
 
-    :return: The current working directory.
-    """
-    # Create a buffer to store the current working directory
-    buffer = ctypes.create_string_buffer(1024)
-    # Call the getcwd function
-    result = libc.getcwd(buffer, 1024)
-    # Check for errors
-    if result is None:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno))
-    # Return the current working directory
-    return buffer.value.decode("utf-8")
+
+__all__ = [
+    "S_IRWXU",
+    "S_IRWXG",
+    "S_IRWXO",
+    "getenv",
+    "mkdir",
+    "makedirs",
+    "rmdir",
+    "remove",
+    "rename",
+    "listdir",
+    "walk",
+    "chdir",
+    "getcwd",
+]

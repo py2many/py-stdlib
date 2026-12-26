@@ -1,48 +1,70 @@
-import ctypes
-import time
-from typing import Any, List, Sequence, TypeVar
+import hashlib
+import time as _time
+from typing import Any, List, Optional, Sequence, TypeVar
+
+from stdlib._cffi_util import load_rust_ffi
 
 T = TypeVar("T")
 
-# Load the libc library
-libc = ctypes.CDLL(None)
+_CDEF = """
+    void py_rand_seed(uint64_t seed);
+    int32_t py_rand_lcg_step(int32_t state);
+    int32_t py_rand_bounded(int32_t raw, int32_t span);
+    uint64_t py_rand_next_u64(void);
+    double py_rand_next_f64(void);
+    int32_t py_rand_randint(int64_t lo, int64_t hi, int64_t* out);
+    int32_t py_rand_uniform(double a, double b, double* out);
+"""
 
-try:
-    RAND_MAX = ctypes.c_int.in_dll(libc, "RAND_MAX").value
-except ValueError:
-    # RAND_MAX is typically 2^31 - 1 on most systems
-    RAND_MAX = 2147483647  # Maximum value for libc.rand() on most systems
+_ffi, _lib = load_rust_ffi(_CDEF)
 
-    print(f"Guessed RAND_MAX = {RAND_MAX}")
 
-# Define the rand() and srand() functions from libc
-libc.rand.argtypes = []
-libc.rand.restype = ctypes.c_int
+def seed(a: Optional[Any] = None) -> None:
+    """Initialize the Rust PRNG state."""
+    if a is None:
+        s = int(_time.time_ns()) & 0xFFFFFFFFFFFFFFFF
+    elif isinstance(a, int):
+        s = a & 0xFFFFFFFFFFFFFFFF
+    elif isinstance(a, (bytes, bytearray)):
+        s = int.from_bytes(hashlib.sha256(a).digest()[:8], "little")
+    elif isinstance(a, str):
+        s = int.from_bytes(hashlib.sha256(a.encode("utf-8")).digest()[:8], "little")
+    elif isinstance(a, float):
+        s = int.from_bytes(
+            hashlib.sha256(repr(a).encode("ascii")).digest()[:8], "little"
+        )
+    else:
+        raise TypeError(
+            "The only supported seed types are: None, int, float, str, bytes, and bytearray."
+        )
+    _lib.py_rand_seed(s)
 
-libc.srand.argtypes = [ctypes.c_uint]
-libc.srand.restype = None
 
-# Seed the random number generator with the current time
-libc.srand(int(time.time()))
+def random() -> float:
+    """Return a random floating point number in [0.0, 1.0)."""
+    return float(_lib.py_rand_next_f64())
 
 
 def randint(a: int, b: int) -> int:
-    """Return a random integer N such that a <= N <= b."""
+    """Return a random integer N such that a <= N <= b (unbiased)."""
     if a > b:
         raise ValueError("a must be less than or equal to b")
-    return a + (libc.rand() % (b - a + 1))
+    out = _ffi.new("int64_t *")
+    rc = int(_lib.py_rand_randint(a, b, out))
+    if rc != 0:
+        raise ValueError("a must be less than or equal to b")
+    return int(out[0])
 
 
 def uniform(a: float, b: float) -> float:
     """Return a random float N such that a <= N <= b."""
     if a > b:
         raise ValueError("a must be less than or equal to b")
-
-    # Generate a random float in [0, 1]
-    random_float = libc.rand() / RAND_MAX
-
-    # Scale to [a, b]
-    return a + random_float * (b - a)
+    out = _ffi.new("double *")
+    rc = int(_lib.py_rand_uniform(float(a), float(b), out))
+    if rc != 0:
+        raise ValueError("a must be less than or equal to b")
+    return float(out[0])
 
 
 def choice(seq: Sequence[T]) -> T:
@@ -62,7 +84,7 @@ def shuffle(seq: List[Any]) -> None:
 
 def sample(population: Sequence[T], k: int) -> List[T]:
     """Return a list of k unique elements randomly chosen from the population."""
-    if k > len(population):
+    if k < 0 or k > len(population):
         raise ValueError("k cannot be greater than the population size")
     shuffled = list(population)
     shuffle(shuffled)

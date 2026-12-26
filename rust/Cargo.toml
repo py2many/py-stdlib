@@ -1,0 +1,10 @@
+[package]
+name = "py_stdlib"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "py_stdlib"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]

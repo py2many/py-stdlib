@@ -1,6 +1,8 @@
 import math
 
-from stdlib.math import cos, pow, sin, sqrt, tan
+import pytest
+
+from stdlib.math import ceil, cos, floor, isclose, isqrt, pi, pow, sin, sqrt, tan
 
 
 # Test cases
@@ -45,6 +47,8 @@ def test_sqrt():
         assert math.isclose(
             custom_result, math_result, rel_tol=1e-9
         ), f"sqrt({x}) failed: {custom_result} != {math_result}"
+    with pytest.raises(ValueError):
+        sqrt(-1.0)
     print("All sqrt() tests passed!")
 
 
@@ -57,3 +61,53 @@ def test_pow():
             custom_result, math_result, rel_tol=1e-9
         ), f"pow({x}, {y}) failed: {custom_result} != {math_result}"
     print("All pow() tests passed!")
+
+
+def test_pi():
+    assert math.isclose(pi, math.pi, rel_tol=1e-15)
+
+
+def test_floor():
+    cases = [0.0, 1.0, 1.2, 1.9, -0.1, -1.2, -2.0, 3.7, -3.7]
+    for x in cases:
+        res = floor(x)
+        assert isinstance(res, int)
+        assert res == math.floor(x)
+    with pytest.raises(ValueError):
+        floor(float("nan"))
+    with pytest.raises(OverflowError):
+        floor(float("inf"))
+
+
+def test_ceil():
+    cases = [0.0, 1.0, 1.2, 1.9, -0.1, -1.2, -2.0, 3.7, -3.7]
+    for x in cases:
+        res = ceil(x)
+        assert isinstance(res, int)
+        assert res == math.ceil(x)
+    with pytest.raises(ValueError):
+        ceil(float("nan"))
+    with pytest.raises(OverflowError):
+        ceil(float("-inf"))
+
+
+def test_isclose():
+    assert isclose(1.0, 1.0 + 1e-10) is True
+    assert isclose(1.0, 1.0 + 1e-8) is False
+    assert isclose(0.0, 1e-10, abs_tol=1e-9) is True
+    assert isclose(0.0, 1e-8, abs_tol=1e-9) is False
+    assert isclose(100.0, 100.5, rel_tol=0.01) is True
+    assert isclose(float("inf"), float("inf")) is True
+    assert isclose(float("inf"), 1.0) is False
+    assert isclose(float("nan"), float("nan")) is False
+    with pytest.raises(ValueError):
+        isclose(1.0, 1.0, rel_tol=-1.0)
+    with pytest.raises(ValueError):
+        isclose(1.0, 1.0, abs_tol=-1.0)
+
+
+def test_isqrt():
+    for n in [0, 1, 2, 3, 4, 8, 9, 15, 16, 99, 100, 10_000]:
+        assert isqrt(n) == math.isqrt(n)
+    with pytest.raises(ValueError):
+        isqrt(-5)

@@ -103,3 +103,69 @@ def test_chdir():
 
 def test_getcwd():
     assert getcwd() == os.getcwd()
+
+
+# ── Differential tests for top100 os APIs ─────────────────────────────────
+
+
+def test_getenv_differential(monkeypatch):
+    from stdlib.os import getenv
+
+    key = "PY_STDLIB_TEST_ENV_KEY_XYZ"
+    monkeypatch.setenv(key, "value_42")
+    assert getenv(key) == os.getenv(key) == "value_42"
+    monkeypatch.delenv(key, raising=False)
+    assert getenv(key) is None
+    assert getenv(key, "fallback") == os.getenv(key, "fallback") == "fallback"
+
+
+def test_listdir_str_differential():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for name in ("a.txt", "b.txt", "subdir"):
+            full = os.path.join(tmpdir, name)
+            if name == "subdir":
+                os.mkdir(full)
+            else:
+                with open(full, "w") as f:
+                    f.write(name)
+        got = listdir(tmpdir)
+        assert all(isinstance(x, str) for x in got)
+        assert sorted(got) == sorted(os.listdir(tmpdir))
+
+
+def test_makedirs_differential():
+    import pytest
+
+    from stdlib.os import makedirs
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        deep = os.path.join(tmpdir, "x", "y", "z")
+        makedirs(deep)
+        assert os.path.isdir(deep)
+        makedirs(deep, exist_ok=True)
+        with pytest.raises(FileExistsError):
+            makedirs(deep, exist_ok=False)
+
+
+def test_walk_differential():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        os.makedirs(os.path.join(tmpdir, "d1", "d2"))
+        for rel in ("f1", "d1/f2", "d1/d2/f3"):
+            with open(os.path.join(tmpdir, rel), "w") as f:
+                f.write(rel)
+        got = sorted((r, sorted(d), sorted(f)) for r, d, f in walk(tmpdir))
+        exp = sorted((r, sorted(d), sorted(f)) for r, d, f in os.walk(tmpdir))
+        assert got == exp
+
+
+def test_os_errors():
+    import pytest
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        missing = os.path.join(tmpdir, "missing")
+        with pytest.raises(FileNotFoundError):
+            remove(missing)
+        with pytest.raises(FileNotFoundError):
+            rmdir(missing)
+        with pytest.raises(FileNotFoundError):
+            listdir(missing)

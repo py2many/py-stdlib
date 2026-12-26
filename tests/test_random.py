@@ -67,6 +67,41 @@ def test_sample():
         random.sample(population, 20)
 
 
+# Test seed reproducibility
+def test_seed_reproducible():
+    random.seed(12345)
+    seq1 = [random.randint(0, 1000) for _ in range(20)]
+    u1 = [random.uniform(-5.0, 5.0) for _ in range(10)]
+    random.seed(12345)
+    seq2 = [random.randint(0, 1000) for _ in range(20)]
+    u2 = [random.uniform(-5.0, 5.0) for _ in range(10)]
+    assert seq1 == seq2
+    assert u1 == u2
+
+    # String seed also works deterministically
+    random.seed("hello")
+    c1 = random.choice(["a", "b", "c", "d", "e"])
+    random.seed("hello")
+    c2 = random.choice(["a", "b", "c", "d", "e"])
+    assert c1 == c2
+
+
+# Test randint covers negative ranges and single-value ranges
+def test_randint_edge_cases():
+    assert random.randint(7, 7) == 7
+    assert random.randint(-3, -3) == -3
+    for _ in range(100):
+        v = random.randint(-10, -1)
+        assert -10 <= v <= -1
+
+
+# Test random() is in [0.0, 1.0)
+def test_random_unit_interval():
+    for _ in range(200):
+        v = random.random()
+        assert 0.0 <= v < 1.0
+
+
 # Run tests
 if __name__ == "__main__":
     pytest.main()
