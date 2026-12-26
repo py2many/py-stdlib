@@ -453,7 +453,7 @@ def namedtuple(
     rename: bool = False,
     defaults: Optional[Iterable[Any]] = None,
     module: Optional[str] = None,
-):
+) -> Any:
     """Returns a new subclass of tuple with named fields."""
     if isinstance(field_names, str):
         names = field_names.replace(",", " ").split()

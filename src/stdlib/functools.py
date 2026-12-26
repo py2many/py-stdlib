@@ -74,7 +74,7 @@ class _LruHandle:
             free(ptr)
 
 
-def lru_cache(maxsize: Any = 128, typed: bool = False):
+def lru_cache(maxsize: Any = 128, typed: bool = False) -> Any:
     """Least-recently-used cache decorator backed by Rust-verified eviction tracking."""
     if callable(maxsize):
         user_function = maxsize
@@ -89,35 +89,44 @@ def lru_cache(maxsize: Any = 128, typed: bool = False):
         if maxsize < 0:
             maxsize = 0
 
-    def decorating_function(user_function: Callable):
+    def decorating_function(user_function: Callable[..., Any]) -> Any:
         return _wrap_lru(user_function, maxsize, typed)
 
     return decorating_function
 
 
-def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> Callable:
+def _wrap_lru(
+    user_function: Callable[..., Any], maxsize: Optional[int], typed: bool
+) -> Any:
     cache: Dict[Any, Any] = {}
     hits = 0
     misses = 0
+    wrapper: Any
+    cache_info: Callable[[], CacheInfo]
+    cache_clear: Callable[[], None]
 
     if maxsize == 0:
 
-        def wrapper(*args, **kwds):
+        def _wrapper_zero(*args, **kwds):
             nonlocal misses
             misses += 1
             return user_function(*args, **kwds)
 
-        def cache_info():
+        def _cache_info_zero():
             return CacheInfo(hits, misses, 0, 0)
 
-        def cache_clear():
+        def _cache_clear_zero():
             nonlocal hits, misses
             hits = 0
             misses = 0
 
+        wrapper = _wrapper_zero
+        cache_info = _cache_info_zero
+        cache_clear = _cache_clear_zero
+
     elif maxsize is None:
 
-        def wrapper(*args, **kwds):
+        def _wrapper_unbounded(*args, **kwds):
             nonlocal hits, misses
             key = _make_key(args, kwds, typed)
             if key in cache:
@@ -128,14 +137,18 @@ def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> C
             cache[key] = result
             return result
 
-        def cache_info():
+        def _cache_info_unbounded():
             return CacheInfo(hits, misses, None, len(cache))
 
-        def cache_clear():
+        def _cache_clear_unbounded():
             nonlocal hits, misses
             cache.clear()
             hits = 0
             misses = 0
+
+        wrapper = _wrapper_unbounded
+        cache_info = _cache_info_unbounded
+        cache_clear = _cache_clear_unbounded
 
     else:
         handle = _LruHandle(maxsize)
@@ -145,7 +158,7 @@ def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> C
         next_id = 0
         evicted_buf = _ffi.new("int32_t[1]")
 
-        def wrapper(*args, **kwds):
+        def _wrapper_bounded(*args, **kwds):
             nonlocal next_id
             key = _make_key(args, kwds, typed)
             kid = key_to_id.get(key)
@@ -178,7 +191,9 @@ def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> C
             cache[key] = result
             return result
 
-        def cache_info():
+        wrapper = _wrapper_bounded
+
+        def _cache_info_bounded():
             return CacheInfo(
                 int(_lib.py_func_lru_hits(handle.ptr)),
                 int(_lib.py_func_lru_misses(handle.ptr)),
@@ -186,7 +201,7 @@ def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> C
                 int(_lib.py_func_lru_size(handle.ptr)),
             )
 
-        def cache_clear():
+        def _cache_clear_bounded():
             nonlocal next_id
             cache.clear()
             key_to_id.clear()
@@ -194,6 +209,9 @@ def _wrap_lru(user_function: Callable, maxsize: Optional[int], typed: bool) -> C
             free_ids.clear()
             next_id = 0
             _lib.py_func_lru_clear(handle.ptr)
+
+        cache_info = _cache_info_bounded
+        cache_clear = _cache_clear_bounded
 
     _copy_wrapper_meta(wrapper, user_function)
     wrapper.cache_info = cache_info  # type: ignore[attr-defined]

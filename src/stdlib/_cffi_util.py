@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Tuple
 
 import cffi
 
@@ -89,7 +89,7 @@ def load_library(lib_name: str, interface: str = ""):
     return ffi.dlopen(str(candidates[0]))
 
 
-def load_rust_ffi(extra_cdef: str = "") -> Tuple[cffi.FFI, object]:
+def load_rust_ffi(extra_cdef: str = "") -> Tuple[cffi.FFI, Any]:
     """Load the Rust `py_stdlib` cdylib with `COMMON_CDEF` + `extra_cdef`."""
     ffi = cffi.FFI()
     ffi.cdef(COMMON_CDEF)
@@ -100,7 +100,7 @@ def load_rust_ffi(extra_cdef: str = "") -> Tuple[cffi.FFI, object]:
     return ffi, lib
 
 
-def take_buf(ffi: cffi.FFI, lib: object, buf) -> Tuple[bytes, int]:
+def take_buf(ffi: cffi.FFI, lib: Any, buf: Any) -> Tuple[bytes, int]:
     """Copy bytes out of a Rust `ByteBuf` and immediately free it."""
     try:
         err = int(buf.err)
@@ -112,7 +112,7 @@ def take_buf(ffi: cffi.FFI, lib: object, buf) -> Tuple[bytes, int]:
         lib.py_stdlib_free_buf(buf)  # type: ignore[attr-defined]
 
 
-def take_str(ffi: cffi.FFI, lib: object, buf) -> Tuple[str, int]:
+def take_str(ffi: cffi.FFI, lib: Any, buf: Any) -> Tuple[str, int]:
     """Decode UTF-8 string out of a Rust `ByteBuf` and immediately free it."""
     data, err = take_buf(ffi, lib, buf)
     return data.decode("utf-8"), err

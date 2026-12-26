@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ._cffi_util import load_rust_ffi, take_str
 
 _CDEF = """
@@ -49,7 +51,7 @@ class _Sha256Hash:
             self._ctx = _ffi.NULL
             free(ctx)
 
-    def update(self, data) -> None:
+    def update(self, data: Any) -> None:
         raw = _as_bytes(data)
         if raw:
             _lib.py_sha256_update(self._ctx, raw, len(raw))
@@ -78,7 +80,7 @@ class _Sha256Hash:
         return f"<sha256 _hashlib.HASH object @ {id(self):#x}>"
 
 
-def sha256(data=b"") -> _Sha256Hash:
+def sha256(data: Any = b"") -> _Sha256Hash:
     """Return a new SHA-256 hash object; optionally initialized with bytes-like data."""
     h = _Sha256Hash()
     if data:

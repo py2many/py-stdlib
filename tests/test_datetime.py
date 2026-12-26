@@ -34,7 +34,7 @@ def test_datetime_str():
 
 def test_datetime_invalid_input():
     with pytest.raises(TypeError):
-        datetime("2022", 12, 25, 12, 30, 45, 123456)
+        datetime("2022", 12, 25, 12, 30, 45, 123456)  # type: ignore[arg-type]
 
     with pytest.raises(ValueError):
         datetime(2022, 13, 25, 12, 30, 45, 123456)

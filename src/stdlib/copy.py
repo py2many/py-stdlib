@@ -96,15 +96,16 @@ def _deepcopy_generic(x: Any, memo: Dict[Any, Any]) -> Any:
         return y
 
     # Subclasses of built-in containers (e.g., Counter, defaultdict, deque)
+    cls_any: Any = cls
     if isinstance(x, dict):
         # Handle defaultdict / Counter / dict subclasses
         if hasattr(x, "default_factory") and cls.__name__ == "defaultdict":
-            y = cls(deepcopy(x.default_factory, memo))
+            y = cls_any(deepcopy(getattr(x, "default_factory"), memo))
         else:
             try:
-                y = cls()
+                y = cls_any()
             except TypeError:
-                y = cls.__new__(cls)
+                y = cls_any.__new__(cls_any)
         memo[id(x)] = y
         for k, v in x.items():
             y[deepcopy(k, memo)] = deepcopy(v, memo)
@@ -113,7 +114,7 @@ def _deepcopy_generic(x: Any, memo: Dict[Any, Any]) -> Any:
         return y
 
     if isinstance(x, list):
-        y = cls.__new__(cls)
+        y = cls_any.__new__(cls_any)
         memo[id(x)] = y
         y.extend(deepcopy(item, memo) for item in x)
         if hasattr(x, "__dict__") and x.__dict__:
@@ -124,12 +125,12 @@ def _deepcopy_generic(x: Any, memo: Dict[Any, Any]) -> Any:
         # namedtuple / tuple subclass
         y_items = [deepcopy(item, memo) for item in x]
         if hasattr(cls, "_make"):
-            y = cls._make(y_items)
+            y = cls_any._make(y_items)
         else:
             try:
-                y = cls(y_items)
+                y = cls_any(y_items)
             except TypeError:
-                y = tuple.__new__(cls, y_items)
+                y = tuple.__new__(cls_any, y_items)
         memo[id(x)] = y
         return y
 
@@ -152,7 +153,8 @@ def _deepcopy_generic(x: Any, memo: Dict[Any, Any]) -> Any:
     _keep_alive(x, memo)
 
     if hasattr(x, "__getstate__") and cls.__getstate__ is not object.__getstate__:
-        state = x.__getstate__()
+        getstate: Any = getattr(x, "__getstate__")
+        state = getstate()
         new_state = deepcopy(state, memo)
         if hasattr(y, "__setstate__"):
             y.__setstate__(new_state)
