@@ -13,16 +13,13 @@ def lcg_step_pm(state: int) -> int:
     a: int = 48271
     q: int = 44488
     r: int = 3399
-    s: int = state % m
-    if s <= 0:
-        s = 1
+    rem: int = state % m
+    s: int = 1 if rem <= 0 else rem
     hi: int = s // q
     lo: int = s % q
     p: int = a * lo
     t: int = r * hi
-    if p > t:
-        return p - t
-    return (m - t) + p
+    return p - t if p > t else (m - t) + p
 
 
 def bounded_rand(raw: int, span: int) -> int:

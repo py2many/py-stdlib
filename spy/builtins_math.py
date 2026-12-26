@@ -20,33 +20,21 @@ def require_pos(x: PosInt) -> int:
 
 
 def abs_i64(x: c_int64) -> c_int64:
-    if x >= 0:
-        return x
-    else:
-        return -x
+    return x if x >= 0 else -x
 
 
 def min_i64(a: c_int64, b: c_int64) -> c_int64:
-    if a <= b:
-        return a
-    else:
-        return b
+    return a if a <= b else b
 
 
 def max_i64(a: c_int64, b: c_int64) -> c_int64:
-    if a >= b:
-        return a
-    else:
-        return b
+    return a if a >= b else b
 
 
 def sum_i64(xs: List[c_int64]) -> c_int64:
     total: c_int64 = 0
-    i: int = 0
-    while i < len(xs):
-        v: c_int64 = xs[i]
+    for v in xs:
         total = total + v
-        i = i + 1
     return total
 
 
@@ -116,6 +104,14 @@ def pow_mod_i64(base: c_int64, exp: c_int64, modulus: c_int64) -> c_int64:
     return res
 
 
+def _cmp_tag(a: c_int64, b: c_int64) -> int:
+    if a < b:
+        return 1
+    if a > b:
+        return 2
+    return 0
+
+
 def round_half_even_i64(num: c_int64, den: c_int64) -> c_int64:
     zero: c_int64 = 0
     one: c_int64 = 1
@@ -124,15 +120,8 @@ def round_half_even_i64(num: c_int64, den: c_int64) -> c_int64:
         return zero
     q: c_int64 = divmod_q(num, den)
     r: c_int64 = num - q * den
-    twice_r: c_int64 = two * r
-    cmp_tag: c_int64 = 0
-    if twice_r < den:
-        cmp_tag = 1
-    else:
-        if twice_r > den:
-            cmp_tag = 2
     parity: c_int64 = divmod_r(q, two)
-    return match cmp_tag:
+    return match _cmp_tag(two * r, den):
         1: q
         2: q + one
         _: match parity:

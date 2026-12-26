@@ -33,36 +33,21 @@ pub fn require_pos(x: PosInt) -> i32 {
 }
 
 pub fn abs_i64(x: i64) -> i64 {
-    if x >= (0 as i64) {
-        return x;
-    } else {
-        return -(x);
-    }
+    return if x >= (0 as i64) { x } else { -(x) };
 }
 
 pub fn min_i64(a: i64, b: i64) -> i64 {
-    if a <= b {
-        return a;
-    } else {
-        return b;
-    }
+    return if a <= b { a } else { b };
 }
 
 pub fn max_i64(a: i64, b: i64) -> i64 {
-    if a >= b {
-        return a;
-    } else {
-        return b;
-    }
+    return if a >= b { a } else { b };
 }
 
 pub fn sum_i64(xs: &Vec<i64>) -> i64 {
     let mut total: i64 = 0;
-    let mut i: i32 = 0;
-    while i < (xs.len() as i32 as i32) {
-        let v: i64 = xs[i as usize];
-        total += v;
-        i += 1;
+    for v in xs {
+        total += *v;
     }
     return total;
 }
@@ -145,6 +130,16 @@ pub fn pow_mod_i64(base: i64, exp: i64, modulus: i64) -> i64 {
     return res;
 }
 
+pub fn _cmp_tag(a: i64, b: i64) -> i32 {
+    if a < b {
+        return 1;
+    }
+    if a > b {
+        return 2;
+    }
+    return 0;
+}
+
 pub fn round_half_even_i64(num: i64, den: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
@@ -154,17 +149,8 @@ pub fn round_half_even_i64(num: i64, den: i64) -> i64 {
     }
     let q: i64 = divmod_q(num, den);
     let r: i64 = (num - (q * den));
-    let twice_r: i64 = (two * r);
-    let mut cmp_tag: i64 = 0;
-    if twice_r < den {
-        cmp_tag = 1;
-    } else {
-        if twice_r > den {
-            cmp_tag = 2;
-        }
-    }
     let parity: i64 = divmod_r(q, two);
-    return match cmp_tag {
+    return match _cmp_tag((two * r), den) {
         1 => q,
         2 => (q + one),
         _ => match parity {

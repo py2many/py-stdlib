@@ -8,12 +8,10 @@ Capacity = Annotated[int, c -> c > 0]
 
 def lru_find_key(keys: List[int], key: int) -> int:
     # Returns index in [0, len(keys)) if found, or len(keys) if absent.
-    i: int = 0
     n: int = len(keys)
-    while i < n:
+    for i in range(n):
         if keys[i] == key:
             return i
-        i = i + 1
     return n
 
 
@@ -22,11 +20,9 @@ def lru_touch(keys: List[int], idx: int) -> List[int]:
     if idx >= n:
         return keys
     out: List[int] = []
-    i: int = 0
-    while i < n:
+    for i in range(n):
         if i != idx:
             out.append(keys[i])
-        i = i + 1
     out.append(keys[idx])
     return out
 
@@ -43,14 +39,10 @@ def lru_insert(keys: List[int], key: int, capacity: int) -> List[int]:
     idx: int = lru_find_key(keys, key)
     if idx < len(keys):
         return lru_touch(keys, idx)
+    start: int = len(keys) - capacity + 1 if len(keys) >= capacity else 0
     out: List[int] = []
-    start: int = 0
-    if len(keys) >= capacity:
-        start = len(keys) - capacity + 1
-    i: int = start
-    while i < len(keys):
+    for i in range(start, len(keys)):
         out.append(keys[i])
-        i = i + 1
     out.append(key)
     return out
 
@@ -70,30 +62,24 @@ def lru_next_misses(cur_misses: int, found: bool) -> int:
 def reduce_sum_i64(items: List[int], init: int) -> int:
     step = (acc, x) -> acc + x
     acc: int = init
-    i: int = 0
-    while i < len(items):
-        acc = step(acc, items[i])
-        i = i + 1
+    for v in items:
+        acc = step(acc, v)
     return acc
 
 
 def reduce_prod_i64(items: List[int], init: int) -> int:
     step = (acc, x) -> acc * x
     acc: int = init
-    i: int = 0
-    while i < len(items):
-        acc = step(acc, items[i])
-        i = i + 1
+    for v in items:
+        acc = step(acc, v)
     return acc
 
 
 def reduce_max_i64(items: List[int], init: int) -> int:
     acc: int = init
-    i: int = 0
-    while i < len(items):
-        if items[i] > acc:
-            acc = items[i]
-        i = i + 1
+    for v in items:
+        if v > acc:
+            acc = v
     return acc
 
 

@@ -39,27 +39,26 @@ pub fn is_ascii_ws(code: i64) -> bool {
     };
 }
 
-pub fn char_to_digit(code: i64, radix: i64) -> i64 {
+pub fn _raw_digit_value(code: i64) -> i64 {
     let err: i64 = (0 - 1);
-    let mut d: i64 = err;
     if code >= 48 && code <= 57 {
-        d = (code - (48 as i64));
-    } else {
-        if code >= 65 && code <= 90 {
-            d = (code - (55 as i64));
-        } else {
-            if code >= 97 && code <= 122 {
-                d = (code - (87 as i64));
-            } else {
-                return err;
-            }
-        }
+        let d1: i64 = (code - (48 as i64));
+        return d1;
     }
-    if d < radix {
-        return d;
-    } else {
-        return err;
+    if code >= 65 && code <= 90 {
+        let d2: i64 = (code - (55 as i64));
+        return d2;
     }
+    if code >= 97 && code <= 122 {
+        let d3: i64 = (code - (87 as i64));
+        return d3;
+    }
+    return err;
+}
+
+pub fn char_to_digit(code: i64, radix: i64) -> i64 {
+    let d: i64 = _raw_digit_value(code);
+    return if d >= 0 && d < radix { d } else { (0 - 1) };
 }
 
 pub fn _is_prefix_pair(b0: i64, b1: i64, radix: i64) -> bool {
@@ -207,11 +206,7 @@ pub fn parse_int_radix(codes: &Vec<i64>, radix: i64) -> i64 {
         }
         i += 1;
     }
-    if neg {
-        return -(acc);
-    } else {
-        return acc;
-    }
+    return if neg { -(acc) } else { acc };
 }
 
 pub fn _is_cont(b: i64) -> bool {
@@ -256,48 +251,31 @@ pub fn _utf8_d1_ok(b0: i64, d1: i64) -> bool {
     };
 }
 
+pub fn _utf8_seq_ok(bs: &Vec<i64>, i: i32, n: i32, b0: i64, seq_len: i32) -> bool {
+    return match seq_len {
+        1 => true,
+        2 => (i + 1) < n && _is_cont(bs[(i + 1) as usize]),
+        3 => (i + 2) < n && _utf8_c1_ok(b0, bs[(i + 1) as usize]) && _is_cont(bs[(i + 2) as usize]),
+        4 => {
+            (i + 3) < n
+                && _utf8_d1_ok(b0, bs[(i + 1) as usize])
+                && _is_cont(bs[(i + 2) as usize])
+                && _is_cont(bs[(i + 3) as usize])
+        }
+        _ => false,
+    };
+}
+
 pub fn validate_utf8(bs: &Vec<i64>) -> bool {
     let n: i32 = bs.len() as i32;
     let mut i: i32 = 0;
     while i < n {
         let b0: i64 = bs[i as usize];
         let seq_len: i32 = _utf8_seq_len(b0);
-        if seq_len == 1 {
-            i += 1;
-        } else {
-            if seq_len == 2 {
-                if (i + 1) >= n || !(_is_cont(bs[(i + 1) as usize])) {
-                    return false;
-                }
-                i += 2;
-            } else {
-                if seq_len == 3 {
-                    if (i + 2) >= n {
-                        return false;
-                    }
-                    if !(_utf8_c1_ok(b0, bs[(i + 1) as usize])) || !(_is_cont(bs[(i + 2) as usize]))
-                    {
-                        return false;
-                    }
-                    i += 3;
-                } else {
-                    if seq_len == 4 {
-                        if (i + 3) >= n {
-                            return false;
-                        }
-                        if !(_utf8_d1_ok(b0, bs[(i + 1) as usize]))
-                            || !(_is_cont(bs[(i + 2) as usize]))
-                            || !(_is_cont(bs[(i + 3) as usize]))
-                        {
-                            return false;
-                        }
-                        i += 4;
-                    } else {
-                        return false;
-                    }
-                }
-            }
+        if !(_utf8_seq_ok(bs, i, n, b0, seq_len)) {
+            return false;
         }
+        i += seq_len;
     }
     return true;
 }

@@ -55,71 +55,49 @@ def deque_is_full(cur_len: int, maxlen: int) -> bool:
 
 
 def list_contains_i64(items: List[int], target: int) -> bool:
-    i: int = 0
-    n: int = len(items)
-    while i < n:
-        if items[i] == target:
+    for v in items:
+        if v == target:
             return True
-        i = i + 1
     return False
 
 
 def count_occurrences_i64(items: List[int], target: int) -> int:
     total: int = 0
-    i: int = 0
-    n: int = len(items)
-    while i < n:
-        if items[i] == target:
+    for v in items:
+        if v == target:
             total = total + 1
-        i = i + 1
     return total
 
 
 def unique_keys_i64(items: List[int]) -> List[int]:
     keys: List[int] = []
-    i: int = 0
-    n: int = len(items)
-    while i < n:
-        val: int = items[i]
+    for val in items:
         if not list_contains_i64(keys, val):
             keys.append(val)
-        i = i + 1
     return keys
 
 
 def counter_values_i64(items: List[int], keys: List[int]) -> List[int]:
-    counts: List[int] = []
-    i: int = 0
-    n: int = len(keys)
-    while i < n:
-        counts.append(count_occurrences_i64(items, keys[i]))
-        i = i + 1
-    return counts
+    return [count_occurrences_i64(items, keys[i]) for i in range(len(keys))]
 
 
 def most_common_indices(counts: List[int], k: int) -> List[int]:
     n: int = len(counts)
-    limit: int = k
-    if limit > n:
-        limit = n
+    limit: int = k if k <= n else n
     chosen: List[int] = []
-    step: int = 0
-    while step < limit:
+    for _step in range(limit):
         best_idx: int = 0
         best_val: int = 0
         found_any: bool = False
-        j: int = 0
-        while j < n:
+        for j in range(n):
             if not list_contains_i64(chosen, j):
                 v: int = counts[j]
                 if not found_any or v > best_val:
                     best_idx = j
                     best_val = v
                     found_any = True
-            j = j + 1
         if found_any:
             chosen.append(best_idx)
-        step = step + 1
     return chosen
 
 

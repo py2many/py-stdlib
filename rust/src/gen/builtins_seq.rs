@@ -27,18 +27,20 @@ use std::collections;
 
 pub type NonNeg = i32;
 pub type PosStep = i32;
+pub fn _sign_tag(step: i64) -> i32 {
+    if step > (0 as i64) {
+        return 1;
+    }
+    if step < (0 as i64) {
+        return 2;
+    }
+    return 0;
+}
+
 pub fn range_len(start: i64, stop: i64, step: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
-    let mut dir_tag: i64 = 0;
-    if step > zero {
-        dir_tag = 1;
-    } else {
-        if step < zero {
-            dir_tag = 2;
-        }
-    }
-    return match dir_tag {
+    return match _sign_tag(step) {
         1 => {
             if start < stop {
                 ((((stop - start) - one) / step) + one)
@@ -62,73 +64,54 @@ pub fn range_at(start: i64, step: i64, idx: i64) -> i64 {
     return r;
 }
 
-pub fn slice_clamp_start(length: i64, start: i64, step: i64) -> i64 {
+pub fn _clamp_fwd(x: i64, length: i64) -> i64 {
+    let zero: i64 = 0;
+    if x < zero {
+        return zero;
+    }
+    if x > length {
+        return length;
+    }
+    return x;
+}
+
+pub fn _clamp_rev(x: i64, length: i64) -> i64 {
     let zero: i64 = 0;
     let one: i64 = 1;
     let neg1: i64 = (zero - one);
-    let step_dir: i32 = if step >= zero { 0 } else { 1 };
-    let mut s: i64 = start;
-    if s < zero {
-        s += length;
+    let hi: i64 = (length - one);
+    if x < neg1 {
+        return neg1;
     }
-    return match step_dir {
-        0 => {
-            if s < zero {
-                zero
-            } else {
-                if s > length {
-                    length
-                } else {
-                    s
-                }
-            }
-        }
-        _ => {
-            if s < neg1 {
-                neg1
-            } else {
-                if s >= length {
-                    (length - one)
-                } else {
-                    s
-                }
-            }
-        }
+    if x >= length {
+        return hi;
+    }
+    return x;
+}
+
+pub fn slice_clamp_start(length: i64, start: i64, step: i64) -> i64 {
+    let s: i64 = if start < (0 as i64) {
+        (start + length)
+    } else {
+        start
+    };
+    return if step >= (0 as i64) {
+        _clamp_fwd(s, length)
+    } else {
+        _clamp_rev(s, length)
     };
 }
 
 pub fn slice_clamp_stop(length: i64, stop: i64, step: i64) -> i64 {
-    let zero: i64 = 0;
-    let one: i64 = 1;
-    let neg1: i64 = (zero - one);
-    let step_dir: i32 = if step >= zero { 0 } else { 1 };
-    let mut e: i64 = stop;
-    if e < zero {
-        e += length;
-    }
-    return match step_dir {
-        0 => {
-            if e < zero {
-                zero
-            } else {
-                if e > length {
-                    length
-                } else {
-                    e
-                }
-            }
-        }
-        _ => {
-            if e < neg1 {
-                neg1
-            } else {
-                if e >= length {
-                    (length - one)
-                } else {
-                    e
-                }
-            }
-        }
+    let e: i64 = if stop < (0 as i64) {
+        (stop + length)
+    } else {
+        stop
+    };
+    return if step >= (0 as i64) {
+        _clamp_fwd(e, length)
+    } else {
+        _clamp_rev(e, length)
     };
 }
 
@@ -226,53 +209,36 @@ pub fn reverse_i64(xs: &Vec<i64>) -> Vec<i64> {
 }
 
 pub fn all_bool(xs: &Vec<bool>) -> bool {
-    let mut i: i32 = 0;
-    while i < (xs.len() as i32 as i32) {
-        let flag: bool = xs[i as usize];
-        if !(flag) {
+    for flag in xs {
+        if !(*flag) {
             return false;
         }
-        i += 1;
     }
     return true;
 }
 
 pub fn any_bool(xs: &Vec<bool>) -> bool {
-    let mut i: i32 = 0;
-    while i < (xs.len() as i32 as i32) {
-        let flag: bool = xs[i as usize];
-        if flag {
+    for flag in xs {
+        if *flag {
             return true;
         }
-        i += 1;
     }
     return false;
 }
 
 pub fn map_add_i64(xs: &Vec<i64>, delta: i64) -> Vec<i64> {
-    let add_fn = |v, d| (v + d);
-    let mut out: Vec<i64> = vec![];
-    let mut i: i32 = 0;
-    while i < (xs.len() as i32 as i32) {
-        let v: i64 = xs[i as usize];
-        out.push(add_fn(v, delta));
-        i += 1;
-    }
-    return out;
+    let add_fn = |v| (v + delta);
+    return xs.iter().map(|v| add_fn(v)).collect::<Vec<_>>();
 }
 
 pub fn filter_gt_i64(xs: &Vec<i64>, threshold: i64) -> Vec<i64> {
-    let pred = |v, t| v > t;
-    let mut out: Vec<i64> = vec![];
-    let mut i: i32 = 0;
-    while i < (xs.len() as i32 as i32) {
-        let v: i64 = xs[i as usize];
-        if pred(v, threshold) {
-            out.push(v);
-        }
-        i += 1;
-    }
-    return out;
+    let pred = |v| v > threshold;
+    return xs
+        .iter()
+        .cloned()
+        .filter(|&v| pred(v))
+        .map(|v| v)
+        .collect::<Vec<_>>();
 }
 
 pub fn range_len_cases() -> bool {

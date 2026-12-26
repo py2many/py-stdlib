@@ -61,24 +61,16 @@ def days_in_month (year : Year) (month : Month) : Nat :=
 def is_valid_date (year : Nat) (month : Nat) (day : Nat) : Bool :=
   Id.run
     (do
-      if h1 : year < 1 then
+      if h1 : (year < 1 || year > 9999) then
         return false
       else
-        if h2 : year > 9999 then
+        if h2 : (month < 1 || month > 12) then
           return false
         else
-          if h3 : month < 1 then
+          if h3 : day < 1 then
             return false
           else
-            if h4 : month > 12 then
-              return false
-            else
-              if h5 : day < 1 then
-                return false
-              else
-                let dim : Nat :=
-                  (days_in_month ⟨year, by (try simp_all) <;> omega⟩ ⟨month, by (try simp_all) <;> omega⟩)
-                return day ≤ dim)
+            return day ≤ (days_in_month ⟨year, by (try simp_all) <;> omega⟩ ⟨month, by (try simp_all) <;> omega⟩))
 
 def is_valid_time (hour : Nat) (minute : Nat) (second : Nat) (microsecond : Nat) : Bool :=
   Id.run

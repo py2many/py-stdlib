@@ -26,10 +26,7 @@
 pub type NonNeg = i32;
 pub type PosInt = i32;
 pub fn clamp_nonneg(n: i32) -> i32 {
-    let mut out: i32 = n;
-    if n < 0 {
-        out = 0;
-    }
+    let out: i32 = if n < 0 { 0 } else { n };
     return out;
 }
 
@@ -42,17 +39,11 @@ pub fn isqrt_nat(n: i32) -> i32 {
 }
 
 pub fn abs_f64(x: f64) -> f64 {
-    if x < 0.0 {
-        return -(x);
-    }
-    return x;
+    return if x < 0.0 { -(x) } else { x };
 }
 
 pub fn max_f64(a: f64, b: f64) -> f64 {
-    if a >= b {
-        return a;
-    }
-    return b;
+    return if a >= b { a } else { b };
 }
 
 pub fn isclose_f64(a: f64, b: f64, rel_tol: f64, abs_tol: f64) -> bool {

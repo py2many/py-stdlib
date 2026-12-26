@@ -27,13 +27,11 @@ use std::collections;
 
 pub type Capacity = i32;
 pub fn lru_find_key(keys: &Vec<i32>, key: i32) -> i32 {
-    let mut i: i32 = 0;
     let n: i32 = keys.len() as i32;
-    while i < n {
+    for i in (0..n) {
         if keys[i as usize] == key {
             return i;
         }
-        i += 1;
     }
     return n;
 }
@@ -44,12 +42,10 @@ pub fn lru_touch(keys: &Vec<i32>, idx: i32) -> Vec<i32> {
         return keys.to_vec();
     }
     let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < n {
-        if i != idx {
+    for i in (0..n) {
+        if (i as i32) != idx {
             out.push(keys[i as usize]);
         }
-        i += 1;
     }
     out.push(keys[idx as usize]);
     return out;
@@ -67,15 +63,14 @@ pub fn lru_insert(keys: &Vec<i32>, key: i32, capacity: i32) -> Vec<i32> {
     if idx < (keys.len() as i32 as i32) {
         return lru_touch(keys, idx);
     }
+    let start: i32 = if (keys.len() as i32 as i32) >= capacity {
+        (((keys.len() as i32 as i32) - capacity) + 1)
+    } else {
+        0
+    };
     let mut out: Vec<i32> = vec![];
-    let mut start: i32 = 0;
-    if (keys.len() as i32 as i32) >= capacity {
-        start = (((keys.len() as i32 as i32) - capacity) + 1);
-    }
-    let mut i: i32 = start;
-    while i < (keys.len() as i32 as i32) {
+    for i in (start..keys.len() as i32) {
         out.push(keys[i as usize]);
-        i += 1;
     }
     out.push(key);
     return out;
@@ -98,10 +93,8 @@ pub fn lru_next_misses(cur_misses: i32, found: bool) -> i32 {
 pub fn reduce_sum_i64(items: &Vec<i32>, init: i32) -> i32 {
     let step = |acc, x| (acc + x);
     let mut acc: i32 = init;
-    let mut i: i32 = 0;
-    while i < (items.len() as i32 as i32) {
-        acc = step(acc, items[i as usize]);
-        i += 1;
+    for v in items {
+        acc = step(acc, *v);
     }
     return acc;
 }
@@ -109,22 +102,18 @@ pub fn reduce_sum_i64(items: &Vec<i32>, init: i32) -> i32 {
 pub fn reduce_prod_i64(items: &Vec<i32>, init: i32) -> i32 {
     let step = |acc, x| (acc * x);
     let mut acc: i32 = init;
-    let mut i: i32 = 0;
-    while i < (items.len() as i32 as i32) {
-        acc = step(acc, items[i as usize]);
-        i += 1;
+    for v in items {
+        acc = step(acc, *v);
     }
     return acc;
 }
 
 pub fn reduce_max_i64(items: &Vec<i32>, init: i32) -> i32 {
     let mut acc: i32 = init;
-    let mut i: i32 = 0;
-    while i < (items.len() as i32 as i32) {
-        if items[i as usize] > acc {
-            acc = items[i as usize];
+    for v in items {
+        if *v > acc {
+            acc = *v;
         }
-        i += 1;
     }
     return acc;
 }

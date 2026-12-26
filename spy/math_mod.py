@@ -8,9 +8,7 @@ PosInt = Annotated[int, n -> n > 0]
 
 
 def clamp_nonneg(n: int) -> int:
-    out: int = n
-    if n < 0:
-        out = 0
+    out: int = 0 if n < 0 else n
     if CHECKER.post:
         result >= 0
     return out
@@ -26,15 +24,11 @@ def isqrt_nat(n: int) -> int:
 
 
 def abs_f64(x: float) -> float:
-    if x < 0.0:
-        return -x
-    return x
+    return -x if x < 0.0 else x
 
 
 def max_f64(a: float, b: float) -> float:
-    if a >= b:
-        return a
-    return b
+    return a if a >= b else b
 
 
 def isclose_f64(a: float, b: float, rel_tol: float, abs_tol: float) -> bool:

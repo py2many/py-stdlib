@@ -13,38 +13,20 @@ def require_pos (x : PosInt) (pre : x.val > 0) : Nat :=
   x.val
 
 def abs_i64 (x : Int64) : Int64 :=
-  Id.run
-    (do
-      if h1 : x ≥ 0 then
-        return x
-      else
-        return (-(x)))
+  (if x ≥ 0 then x else (-(x)))
 
 def min_i64 (a : Int64) (b : Int64) : Int64 :=
-  Id.run
-    (do
-      if h1 : a ≤ b then
-        return a
-      else
-        return b)
+  (if a ≤ b then a else b)
 
 def max_i64 (a : Int64) (b : Int64) : Int64 :=
-  Id.run
-    (do
-      if h1 : a ≥ b then
-        return a
-      else
-        return b)
+  (if a ≥ b then a else b)
 
 def sum_i64 (xs : List Int64) : Int64 :=
   Id.run
     (do
       let mut total : Int64 := 0
-      let mut i : Nat := 0
-      while i < (xs).length do
-        let v : Int64 := xs[i]!
+      for v in xs do
         total := (total + v)
-        i := (i + 1)
       return total)
 
 def divmod_q (a : Int64) (b : Int64) : Int64 :=
@@ -120,6 +102,15 @@ def pow_mod_i64 (base : Int64) (exp : Int64) (modulus : Int64) : Int64 :=
         e := (e / two)
       return res)
 
+def _cmp_tag (a : Int64) (b : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : a < b then
+        return 1
+      if h2 : a > b then
+        return 2
+      return 0)
+
 def round_half_even_i64 (num : Int64) (den : Int64) : Int64 :=
   Id.run
     (do
@@ -130,21 +121,15 @@ def round_half_even_i64 (num : Int64) (den : Int64) : Int64 :=
         return zero
       let q : Int64 := (divmod_q num den)
       let r : Int64 := (num - (q * den))
-      let twice_r : Int64 := (two * r)
-      let mut cmp_tag : Int64 := 0
-      if h2 : twice_r < den then
-        cmp_tag := 1
-      else
-        if h3 : twice_r > den then
-          cmp_tag := 2
       let parity : Int64 := (divmod_r q two)
-      if h4 : cmp_tag == 1 then
+      let __match_subj_1 := (_cmp_tag (two * r) den)
+      if h2 : __match_subj_1 == 1 then
         return q
       else
-        if h5 : cmp_tag == 2 then
+        if h3 : __match_subj_1 == 2 then
           return (q + one)
         else
-          if h6 : parity == 0 then
+          if h4 : parity == 0 then
             return q
           else
             return (q + one))

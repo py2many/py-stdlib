@@ -29,25 +29,26 @@ def is_ascii_ws (code : Int64) : Bool :=
                 else
                   return false)
 
-def char_to_digit (code : Int64) (radix : Int64) : Int64 :=
+def _raw_digit_value (code : Int64) : Int64 :=
   Id.run
     (do
       let err : Int64 := (0 - 1)
-      let mut d : Int64 := err
       if h1 : (code ≥ 48 && code ≤ 57) then
-        d := (code - 48)
-      else
-        if h2 : (code ≥ 65 && code ≤ 90) then
-          d := (code - 55)
-        else
-          if h3 : (code ≥ 97 && code ≤ 122) then
-            d := (code - 87)
-          else
-            return err
-      if h4 : d < radix then
-        return d
-      else
-        return err)
+        let d1 : Int64 := (code - 48)
+        return d1
+      if h2 : (code ≥ 65 && code ≤ 90) then
+        let d2 : Int64 := (code - 55)
+        return d2
+      if h3 : (code ≥ 97 && code ≤ 122) then
+        let d3 : Int64 := (code - 87)
+        return d3
+      return err)
+
+def char_to_digit (code : Int64) (radix : Int64) : Int64 :=
+  Id.run
+    (do
+      let d : Int64 := (_raw_digit_value code)
+      return (if (d ≥ 0 && d < radix) then d else (0 - 1)))
 
 def _is_prefix_pair (b0 : Int64) (b1 : Int64) (radix : Int64) : Bool :=
   Id.run
@@ -187,10 +188,7 @@ def parse_int_radix (codes : List Int64) (radix : Int64) : Int64 :=
           if h6 : d ≥ 0 then
             acc := ((acc * radix) + d)
         i := (i + 1)
-      if h7 : neg then
-        return (-(acc))
-      else
-        return acc)
+      return (if neg then (-(acc)) else acc))
 
 def _is_cont (b : Int64) : Bool :=
   (b ≥ 128 && b ≤ 191)
@@ -234,6 +232,24 @@ def _utf8_d1_ok (b0 : Int64) (d1 : Int64) : Bool :=
         else
           return true)
 
+def _utf8_seq_ok (bs : List Int64) (i : Nat) (n : Nat) (b0 : Int64) (seq_len : Nat) : Bool :=
+  Id.run
+    (do
+      if h1 : seq_len == 1 then
+        return true
+      else
+        if h2 : seq_len == 2 then
+          return ((i + 1) < n && (_is_cont bs[(i + 1)]!))
+        else
+          if h3 : seq_len == 3 then
+            return ((i + 2) < n && (_utf8_c1_ok b0 bs[(i + 1)]!) && (_is_cont bs[(i + 2)]!))
+          else
+            if h4 : seq_len == 4 then
+              return
+                ((i + 3) < n && (_utf8_d1_ok b0 bs[(i + 1)]!) && (_is_cont bs[(i + 2)]!) && (_is_cont bs[(i + 3)]!))
+            else
+              return false)
+
 def validate_utf8 (bs : List Int64) : Bool :=
   Id.run
     (do
@@ -242,30 +258,9 @@ def validate_utf8 (bs : List Int64) : Bool :=
       while i < n do
         let b0 : Int64 := bs[i]!
         let seq_len : Nat := (_utf8_seq_len b0)
-        if h1 : seq_len == 1 then
-          i := (i + 1)
-        else
-          if h2 : seq_len == 2 then
-            if h3 : ((i + 1) ≥ n || !((_is_cont bs[(i + 1)]!))) then
-              return false
-            i := (i + 2)
-          else
-            if h4 : seq_len == 3 then
-              if h5 : (i + 2) ≥ n then
-                return false
-              if h6 : (!((_utf8_c1_ok b0 bs[(i + 1)]!)) || !((_is_cont bs[(i + 2)]!))) then
-                return false
-              i := (i + 3)
-            else
-              if h7 : seq_len == 4 then
-                if h8 : (i + 3) ≥ n then
-                  return false
-                if h9 :
-                    (!((_utf8_d1_ok b0 bs[(i + 1)]!)) || !((_is_cont bs[(i + 2)]!)) || !((_is_cont bs[(i + 3)]!))) then
-                  return false
-                i := (i + 4)
-              else
-                return false
+        if h1 : !((_utf8_seq_ok bs i n b0 seq_len)) then
+          return false
+        i := (i + seq_len)
       return true)
 
 def complex_add_re (ar : Int64) (ai : Int64) (br : Int64) (bi : Int64) : Int64 :=

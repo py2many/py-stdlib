@@ -9,9 +9,7 @@ def PosInt :=
 def clamp_nonneg (n : Nat) : { r : Nat // (r ≥ 0) } :=
   Id.run
     (do
-      let mut out : Nat := n
-      if h1 : n < 0 then
-        out := 0
+      let out : Nat := (if n < 0 then 0 else n)
       let ret : { r : Nat // (r ≥ 0) } :=
         (⟨out, by
           (try simp_all) <;>
@@ -30,18 +28,10 @@ def isqrt_nat (n : Nat) (pre : n ≥ 0) : Nat :=
       return i)
 
 def abs_f64 (x : Float) : Float :=
-  Id.run
-    (do
-      if h1 : x < 0.0 then
-        return (-(x))
-      return x)
+  (if x < 0.0 then (-(x)) else x)
 
 def max_f64 (a : Float) (b : Float) : Float :=
-  Id.run
-    (do
-      if h1 : a ≥ b then
-        return a
-      return b)
+  (if a ≥ b then a else b)
 
 def isclose_f64 (a : Float) (b : Float) (rel_tol : Float) (abs_tol : Float) : Bool :=
   Id.run

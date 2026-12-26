@@ -71,56 +71,54 @@ def skip_ws (data : List Int64) (pos : Nat) : Nat :=
 def _utf8_bytes (cp : Int64) : List Int64 :=
   Id.run
     (do
-      let mut u : List Int64 := []
       if h1 : cp < 128 then
-        u := u ++ [cp]
+        return [cp]
+      if h2 : cp < 2048 then
+        return [(192 + (cp / 64)), (128 + (cp % 64))]
+      if h3 : cp < 65536 then
+        return [(224 + (cp / 4096)), (128 + ((cp / 64) % 64)), (128 + (cp % 64))]
+      return [(240 + (cp / 262144)), (128 + ((cp / 4096) % 64)), (128 + ((cp / 64) % 64)), (128 + (cp % 64))])
+
+def _escape_control_byte (b : Int64) : List Int64 :=
+  Id.run
+    (do
+      if h1 : (b ≥ 0 && b < 32) then
+        return [92, 117, 48, 48, (to_hex_byte (b / 16)), (to_hex_byte (b % 16))]
+      return [b])
+
+def escape_json_byte (b : Int64) : List Int64 :=
+  Id.run
+    (do
+      if h1 : b == 34 then
+        return [92, 34]
       else
-        if h2 : cp < 2048 then
-          u := u ++ [(192 + (cp / 64))]
-          u := u ++ [(128 + (cp % 64))]
+        if h2 : b == 92 then
+          return [92, 92]
         else
-          if h3 : cp < 65536 then
-            u := u ++ [(224 + (cp / 4096))]
-            u := u ++ [(128 + ((cp / 64) % 64))]
-            u := u ++ [(128 + (cp % 64))]
+          if h3 : b == 8 then
+            return [92, 98]
           else
-            u := u ++ [(240 + (cp / 262144))]
-            u := u ++ [(128 + ((cp / 4096) % 64))]
-            u := u ++ [(128 + ((cp / 64) % 64))]
-            u := u ++ [(128 + (cp % 64))]
-      return u)
+            if h4 : b == 12 then
+              return [92, 102]
+            else
+              if h5 : b == 10 then
+                return [92, 110]
+              else
+                if h6 : b == 13 then
+                  return [92, 114]
+                else
+                  if h7 : b == 9 then
+                    return [92, 116]
+                  else
+                    return (_escape_control_byte b))
 
 def escape_json_bytes (data : List Int64) : List Int64 :=
   Id.run
     (do
       let mut out : List Int64 := []
-      let n : Nat := (data).length
-      let mut i : Nat := 0
-      while i < n do
-        let b : Int64 := data[i]!
-        let esc_ch : Int64 :=
-          (if b == 34 then 34
-          else
-            (if b == 92 then 92
-            else
-              (if b == 8 then 98
-              else
-                (if b == 12 then 102
-                else (if b == 10 then 110 else (if b == 13 then 114 else (if b == 9 then 116 else 0)))))))
-        if h1 : esc_ch != 0 then
-          out := out ++ [92]
-          out := out ++ [esc_ch]
-        else
-          if h2 : (b ≥ 0 && b < 32) then
-            out := out ++ [92]
-            out := out ++ [117]
-            out := out ++ [48]
-            out := out ++ [48]
-            out := out ++ [(to_hex_byte (b / 16))]
-            out := out ++ [(to_hex_byte (b % 16))]
-          else
-            out := out ++ [b]
-        i := (i + 1)
+      for b in data do
+        for e in (escape_json_byte b) do
+          out := out ++ [e]
       return out)
 
 def _parse_hex4 (data : List Int64) (pos : Nat) : Int64 :=
@@ -133,13 +131,7 @@ def _parse_hex4 (data : List Int64) (pos : Nat) : Int64 :=
       let d1 : Int64 := (hex_digit_val data[(pos + 1)]!)
       let d2 : Int64 := (hex_digit_val data[(pos + 2)]!)
       let d3 : Int64 := (hex_digit_val data[(pos + 3)]!)
-      if h2 : d0 < 0 then
-        return err
-      if h3 : d1 < 0 then
-        return err
-      if h4 : d2 < 0 then
-        return err
-      if h5 : d3 < 0 then
+      if h2 : (d0 < 0 || d1 < 0 || d2 < 0 || d3 < 0) then
         return err
       return ((((d0 * 4096) + (d1 * 256)) + (d2 * 16)) + d3))
 
@@ -173,6 +165,29 @@ def _simple_escape_byte (nxt : Int64) : Int64 :=
                     else
                       return err)
 
+def _is_u_byte (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 117 then
+        return true
+      else
+        return false)
+
+def _surrogate_codepoint (data : List Int64) (pos : Nat) (high : Int64) : Int64 :=
+  Id.run
+    (do
+      let err : Int64 := (0 - 1)
+      if h1 : (high < 55296 || high > 56319) then
+        return err
+      if h2 : (pos + 12) > (data).length then
+        return err
+      if h3 : (data[(pos + 6)]! != 92 || data[(pos + 7)]! != 117) then
+        return err
+      let low : Int64 := (_parse_hex4 data (pos + 8))
+      if h4 : (low < 56320 || low > 57343) then
+        return err
+      return ((65536 + ((high - 55296) * 1024)) + (low - 56320)))
+
 def unescape_json_bytes (data : List Int64) : List Int64 :=
   Id.run
     (do
@@ -181,47 +196,90 @@ def unescape_json_bytes (data : List Int64) : List Int64 :=
       let mut i : Nat := 0
       while i < n do
         let b : Int64 := data[i]!
-        if h1 : b != 92 then
-          out := out ++ [b]
-          i := (i + 1)
-          continue
-        if h2 : (i + 1) ≥ n then
+        if h1 : (b != 92 || (i + 1) ≥ n) then
           out := out ++ [b]
           i := (i + 1)
           continue
         let nxt : Int64 := data[(i + 1)]!
         let simple : Int64 := (_simple_escape_byte nxt)
-        if h3 : simple ≥ 0 then
+        if h2 : simple ≥ 0 then
           out := out ++ [simple]
           i := (i + 2)
           continue
-        let is_u : Bool := (if nxt == 117 then true else false)
-        if h4 : !(is_u) then
+        if h3 : !((_is_u_byte nxt)) then
           out := out ++ [b]
           i := (i + 1)
           continue
         let cp : Int64 := (_parse_hex4 data (i + 2))
-        if h5 : cp < 0 then
+        if h4 : cp < 0 then
           out := out ++ [b]
           i := (i + 1)
           continue
+        let pair_cp : Int64 := (_surrogate_codepoint data i cp)
         let mut step : Nat := 6
         let mut full_cp : Int64 := cp
-        if h6 : (cp ≥ 55296 && cp ≤ 56319) then
-          if h7 : (i + 12) ≤ n then
-            if h8 : (data[(i + 6)]! == 92 && data[(i + 7)]! == 117) then
-              let low : Int64 := (_parse_hex4 data (i + 8))
-              if h9 : (low ≥ 56320 && low ≤ 57343) then
-                full_cp := ((65536 + ((cp - 55296) * 1024)) + (low - 56320))
-                step := 12
-        let u : List Int64 := (_utf8_bytes full_cp)
-        let mut j : Nat := 0
-        let ulen : Nat := (u).length
-        while j < ulen do
-          out := out ++ [u[j]!]
-          j := (j + 1)
+        if h5 : pair_cp ≥ 0 then
+          full_cp := pair_cp
+          step := 12
+        for ub in (_utf8_bytes full_cp) do
+          out := out ++ [ub]
         i := (i + step)
       return out)
+
+def _scan_digits (data : List Int64) (start : Nat) : Nat :=
+  Id.run
+    (do
+      let n : Nat := (data).length
+      let mut i : Nat := start
+      while (i < n && (is_ascii_digit data[i]!)) do
+        i := (i + 1)
+      return i)
+
+def _is_minus (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 45 then
+        return true
+      else
+        return false)
+
+def _is_zero (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 48 then
+        return true
+      else
+        return false)
+
+def _is_dot (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 46 then
+        return true
+      else
+        return false)
+
+def _is_exp (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 101 then
+        return true
+      else
+        if h2 : b == 69 then
+          return true
+        else
+          return false)
+
+def _is_sign (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 43 then
+        return true
+      else
+        if h2 : b == 45 then
+          return true
+        else
+          return false)
 
 def validate_json_number (data : List Int64) (start : Nat) : Nat :=
   Id.run
@@ -231,53 +289,36 @@ def validate_json_number (data : List Int64) (start : Nat) : Nat :=
       let mut i : Nat := start
       if h1 : i ≥ n then
         return err
-      let d_lead : Int64 := data[i]!
-      let lead_sign : Bool := (if d_lead == 45 then true else false)
-      if h2 : lead_sign then
+      if h2 : (_is_minus data[i]!) then
         i := (i + 1)
         if h3 : i ≥ n then
           return err
       let d_int : Int64 := data[i]!
-      let lead_zero : Bool := (if d_int == 48 then true else false)
+      let lead_zero : Bool := (_is_zero d_int)
       if h4 : lead_zero then
         i := (i + 1)
         if h5 : (i < n && (is_ascii_digit data[i]!)) then
           return err
-      else
-        if h6 : (d_int ≥ 49 && d_int ≤ 57) then
-          i := (i + 1)
-          while (i < n && (is_ascii_digit data[i]!)) do
-            i := (i + 1)
-        else
+      if h6 : !(lead_zero) then
+        if h7 : (d_int < 49 || d_int > 57) then
           return err
-      if h7 : i < n then
-        let d_dot : Int64 := data[i]!
-        let has_dot : Bool := (if d_dot == 46 then true else false)
-        if h8 : has_dot then
-          i := (i + 1)
-          if h9 : i ≥ n then
-            return err
-          if h10 : !((is_ascii_digit data[i]!)) then
-            return err
-          while (i < n && (is_ascii_digit data[i]!)) do
-            i := (i + 1)
-      if h11 : i < n then
-        let ch : Int64 := data[i]!
-        let is_exp : Bool := (if ch == 101 then true else (if ch == 69 then true else false))
-        if h12 : is_exp then
+        i := (_scan_digits data (i + 1))
+      if h8 : (i < n && (_is_dot data[i]!)) then
+        i := (i + 1)
+        if h9 : (i ≥ n || !((is_ascii_digit data[i]!))) then
+          return err
+        i := (_scan_digits data i)
+      if h10 : (i < n && (_is_exp data[i]!)) then
+        i := (i + 1)
+        if h11 : i ≥ n then
+          return err
+        if h12 : (_is_sign data[i]!) then
           i := (i + 1)
           if h13 : i ≥ n then
             return err
-          let sgn : Int64 := data[i]!
-          let is_sgn : Bool := (if sgn == 43 then true else (if sgn == 45 then true else false))
-          if h14 : is_sgn then
-            i := (i + 1)
-            if h15 : i ≥ n then
-              return err
-          if h16 : !((is_ascii_digit data[i]!)) then
-            return err
-          while (i < n && (is_ascii_digit data[i]!)) do
-            i := (i + 1)
+        if h14 : !((is_ascii_digit data[i]!)) then
+          return err
+        i := (_scan_digits data i)
       return i)
 
 def _is_valid_escape (b : Int64) : Bool :=
@@ -309,40 +350,41 @@ def _is_valid_escape (b : Int64) : Bool :=
                     else
                       return false)
 
+def _validate_escape_len (data : List Int64) (pos : Nat) : Nat :=
+  Id.run
+    (do
+      if h1 : (pos + 1) ≥ (data).length then
+        return 0
+      let nxt : Int64 := data[(pos + 1)]!
+      if h2 : (_is_valid_escape nxt) then
+        return 2
+      if h3 : !((_is_u_byte nxt)) then
+        return 0
+      if h4 : (_parse_hex4 data (pos + 2)) < 0 then
+        return 0
+      return 6)
+
 def validate_json_string (data : List Int64) (start : Nat) : Nat :=
   Id.run
     (do
       let err : Nat := 0
       let n : Nat := (data).length
-      if h1 : start ≥ n then
-        return err
-      if h2 : data[start]! != 34 then
+      if h1 : (start ≥ n || data[start]! != 34) then
         return err
       let mut i : Nat := (start + 1)
       while i < n do
         let b : Int64 := data[i]!
-        let b_kind : Nat := (if b == 34 then 1 else (if b == 92 then 2 else 0))
-        if h3 : b_kind == 1 then
+        if h2 : b == 34 then
           return (i + 1)
-        else
-          if h4 : b_kind == 2 then
-            if h5 : (i + 1) ≥ n then
-              return err
-            let nxt : Int64 := data[(i + 1)]!
-            if h6 : (_is_valid_escape nxt) then
-              i := i + 2
-            else
-              let is_u_esc : Bool := (if nxt == 117 then true else false)
-              if h7 : !(is_u_esc) then
-                return err
-              let cp : Int64 := (_parse_hex4 data (i + 2))
-              if h8 : cp < 0 then
-                return err
-              i := i + 6
-          else
-            if h9 : (b ≥ 0 && b < 32) then
-              return err
-            i := (i + 1)
+        if h3 : b == 92 then
+          let esc_len : Nat := (_validate_escape_len data i)
+          if h4 : esc_len == 0 then
+            return err
+          i := (i + esc_len)
+          continue
+        if h5 : (b ≥ 0 && b < 32) then
+          return err
+        i := (i + 1)
       return err)
 
 def _match_literal4 (data : List Int64) (pos : Nat) (c0 : Int64) (c1 : Int64) (c2 : Int64) (c3 : Int64) : Bool :=
@@ -381,11 +423,8 @@ def _stack_push (xs : List Int64) (val : Int64) : List Int64 :=
   Id.run
     (do
       let mut out : List Int64 := []
-      let n : Nat := (xs).length
-      let mut i : Nat := 0
-      while i < n do
-        out := out ++ [xs[i]!]
-        i := (i + 1)
+      for x in xs do
+        out := out ++ [x]
       out := out ++ [val]
       return out)
 
@@ -399,6 +438,72 @@ def _stack_drop_last (xs : List Int64) : List Int64 :=
         out := out ++ [xs[i]!]
         i := (i + 1)
       return out)
+
+def _json_value_kind (b : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : b == 123 then
+        return 1
+      else
+        if h2 : b == 91 then
+          return 2
+        else
+          if h3 : b == 34 then
+            return 3
+          else
+            if h4 : b == 116 then
+              return 4
+            else
+              if h5 : b == 102 then
+                return 5
+              else
+                if h6 : b == 110 then
+                  return 6
+                else
+                  if h7 : b == 45 then
+                    return 7
+                  else
+                    return 0)
+
+def _after_value_state (stack : List Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : (stack).length == 0 then
+        return 8
+      let top_k : Int64 := stack[((stack).length - 1)]!
+      if h2 : top_k == 1 then
+        return 5
+      else
+        return 7)
+
+def _scalar_value_end (data : List Int64) (pos : Nat) (b : Int64) (vkind : Nat) : Nat :=
+  Id.run
+    (do
+      if h1 : vkind == 3 then
+        return (validate_json_string data pos)
+      if h2 : vkind == 4 then
+        if h3 : (_match_literal4 data pos 116 114 117 101) then
+          return (pos + 4)
+        return 0
+      if h4 : vkind == 5 then
+        if h5 : (_match_false data pos) then
+          return (pos + 5)
+        return 0
+      if h6 : vkind == 6 then
+        if h7 : (_match_literal4 data pos 110 117 108 108) then
+          return (pos + 4)
+        return 0
+      if h8 : (vkind == 7 || (is_ascii_digit b)) then
+        return (validate_json_number data pos)
+      return 0)
+
+def _container_open_state (vkind : Nat) : Nat :=
+  Id.run
+    (do
+      if h1 : vkind == 1 then
+        return 1
+      else
+        return 6)
 
 def json_validate (data : List Int64) : Bool :=
   Id.run
@@ -414,124 +519,55 @@ def json_validate (data : List Int64) : Bool :=
         if h2 : pos ≥ n then
           return state == 8
         let b : Int64 := data[pos]!
-        let mut do_pop : Bool := false
-        let mut push_val : Int64 := 0
         if h3 : state == 8 then
           return false
-        else
-          if h4 : state == 1 then
-            if h5 : b == 125 then
-              do_pop := true
-              pos := (pos + 1)
-            else
-              if h6 : b == 34 then
-                let end_s : Nat := (validate_json_string data pos)
-                if h7 : end_s == 0 then
-                  return false
-                pos := end_s
-                state := 3
-              else
-                return false
-          else
-            if h8 : state == 2 then
-              if h9 : b == 34 then
-                let end_k : Nat := (validate_json_string data pos)
-                if h10 : end_k == 0 then
-                  return false
-                pos := end_k
-                state := 3
-              else
-                return false
-            else
-              if h11 : state == 3 then
-                if h12 : b == 58 then
-                  pos := (pos + 1)
-                  state := 4
-                else
-                  return false
-              else
-                if h13 : state == 5 then
-                  if h14 : b == 44 then
-                    pos := (pos + 1)
-                    state := 2
-                  else
-                    if h15 : b == 125 then
-                      do_pop := true
-                      pos := (pos + 1)
-                    else
-                      return false
-                else
-                  if h16 : state == 7 then
-                    if h17 : b == 44 then
-                      pos := (pos + 1)
-                      state := 0
-                    else
-                      if h18 : b == 93 then
-                        do_pop := true
-                        pos := (pos + 1)
-                      else
-                        return false
-                  else
-                    if h19 : (state == 6 && b == 93) then
-                      do_pop := true
-                      pos := (pos + 1)
-                    else
-                      let vkind : Nat :=
-                        (if b == 123 then 1
-                        else
-                          (if b == 91 then 2
-                          else
-                            (if b == 34 then 3
-                            else
-                              (if b == 116 then 4
-                              else (if b == 102 then 5 else (if b == 110 then 6 else (if b == 45 then 7 else 0)))))))
-                      if h20 : vkind == 1 then
-                        if h21 : (stack).length ≥ 512 then
-                          return false
-                        push_val := 1
-                        pos := (pos + 1)
-                        state := 1
-                      else
-                        if h22 : vkind == 2 then
-                          if h23 : (stack).length ≥ 512 then
-                            return false
-                          push_val := 2
-                          pos := (pos + 1)
-                          state := 6
-                        else
-                          let mut end_v : Nat := 0
-                          if h24 : vkind == 3 then
-                            end_v := (validate_json_string data pos)
-                          else
-                            if h25 : vkind == 4 then
-                              if h26 : (_match_literal4 data pos 116 114 117 101) then
-                                end_v := (pos + 4)
-                            else
-                              if h27 : vkind == 5 then
-                                if h28 : (_match_false data pos) then
-                                  end_v := (pos + 5)
-                              else
-                                if h29 : vkind == 6 then
-                                  if h30 : (_match_literal4 data pos 110 117 108 108) then
-                                    end_v := (pos + 4)
-                                else
-                                  if h31 : vkind == 7 then
-                                    end_v := (validate_json_number data pos)
-                                  else
-                                    if h32 : (is_ascii_digit b) then
-                                      end_v := (validate_json_number data pos)
-                          if h33 : end_v == 0 then
-                            return false
-                          pos := end_v
-                          if h34 : (stack).length == 0 then
-                            state := 8
-                          else
-                            let top_k : Int64 := stack[((stack).length - 1)]!
-                            if h35 : top_k == 1 then
-                              state := 5
-                            else
-                              state := 7
-        if h36 : do_pop then
+        let mut do_pop : Bool := false
+        if h4 : state == 1 then
+          if h5 : b == 125 then
+            do_pop := true
+          if h6 : b != 125 then
+            if h7 : b != 34 then
+              return false
+            let end_s : Nat := (validate_json_string data pos)
+            if h8 : end_s == 0 then
+              return false
+            pos := end_s
+            state := 3
+            continue
+        if h9 : state == 2 then
+          if h10 : b != 34 then
+            return false
+          let end_k : Nat := (validate_json_string data pos)
+          if h11 : end_k == 0 then
+            return false
+          pos := end_k
+          state := 3
+          continue
+        if h12 : state == 3 then
+          if h13 : b != 58 then
+            return false
+          pos := (pos + 1)
+          state := 4
+          continue
+        if h14 : state == 5 then
+          if h15 : b == 44 then
+            pos := (pos + 1)
+            state := 2
+            continue
+          if h16 : b != 125 then
+            return false
+          do_pop := true
+        if h17 : state == 7 then
+          if h18 : b == 44 then
+            pos := (pos + 1)
+            state := 0
+            continue
+          if h19 : b != 93 then
+            return false
+          do_pop := true
+        if h20 : (state == 6 && b == 93) then
+          do_pop := true
+        if h21 : do_pop then
           let mut next_stack : List Int64 := []
           let slen : Nat := (stack).length
           let mut si : Nat := 0
@@ -539,16 +575,30 @@ def json_validate (data : List Int64) : Bool :=
             next_stack := next_stack ++ [stack[si]!]
             si := (si + 1)
           stack := next_stack
-          if h37 : (stack).length == 0 then
+          if h22 : (stack).length == 0 then
             state := 8
-          else
+          if h23 : (stack).length > 0 then
             let pop_top : Int64 := stack[((stack).length - 1)]!
-            if h38 : pop_top == 1 then
+            if h24 : pop_top == 1 then
               state := 5
             else
               state := 7
-        if h39 : push_val != 0 then
-          stack := stack ++ [push_val]
+          pos := (pos + 1)
+          continue
+        let vkind : Nat := (_json_value_kind b)
+        if h25 : (vkind == 1 || vkind == 2) then
+          if h26 : (stack).length ≥ 512 then
+            return false
+          let push_k : Int64 := (if vkind == 1 then 1 else 2)
+          stack := stack ++ [push_k]
+          pos := (pos + 1)
+          state := (_container_open_state vkind)
+          continue
+        let end_v : Nat := (_scalar_value_end data pos b vkind)
+        if h27 : end_v == 0 then
+          return false
+        pos := end_v
+        state := (_after_value_state stack)
       return state == 8)
 
 def _list_eq (a : List Int64) (b : List Int64) : Bool :=

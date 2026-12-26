@@ -66,17 +66,20 @@ pub const TOK_QMARK: i32 = 26;
 pub const MAX_REPEAT: i32 = 1000;
 pub const MAX_STATES: i32 = 16384;
 pub fn _trunc_list(xs: &Vec<i32>, new_len: i32) -> Vec<i32> {
-    let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    let mut limit: i32 = new_len;
-    if limit > xs.len() as i32 {
-        limit = xs.len() as i32;
-    }
-    while i < limit {
-        out.push(xs[i as usize]);
-        i += 1;
-    }
-    return out;
+    let limit: i32 = if new_len <= (xs.len() as i32 as i32) {
+        new_len
+    } else {
+        xs.len() as i32
+    };
+    return (0..limit).map(|i| xs[i as usize]).collect::<Vec<_>>();
+}
+
+pub fn _tok_triple(tag: i32, a1: i32, a2: i32) -> Vec<i32> {
+    return vec![tag, a1, a2];
+}
+
+pub fn _state_entry(op: i32, a1: i32, a2: i32, o1: i32, o2: i32) -> Vec<i32> {
+    return vec![op, a1, a2, o1, o2];
 }
 
 pub fn _invalid_nfa() -> Vec<i32> {
@@ -321,9 +324,9 @@ pub fn _parse_char_class(pattern: &Vec<i32>, start_i: i32) -> Vec<i32> {
             let nxt: i32 = pattern[(i + 1) as usize];
             let sk: i32 = _shorthand_cset_kind(nxt);
             if sk != 0 {
-                added.push(sk);
-                added.push(0);
-                added.push(0);
+                for v in _tok_triple(sk, 0, 0) {
+                    added.push(v);
+                }
                 i += 2;
                 continue;
             }
@@ -337,24 +340,22 @@ pub fn _parse_char_class(pattern: &Vec<i32>, start_i: i32) -> Vec<i32> {
             if hr[0 as usize] == 0 {
                 return vec![0, i, 0, 0];
             }
-            added.push(hr[2 as usize]);
-            added.push(hr[3 as usize]);
-            added.push(hr[4 as usize]);
+            for v in _tok_triple(hr[2 as usize], hr[3 as usize], hr[4 as usize]) {
+                added.push(v);
+            }
             i += hr[1 as usize];
         } else {
-            added.push(0);
-            added.push(lo);
-            added.push(lo);
+            for v in _tok_triple(0, lo, lo) {
+                added.push(v);
+            }
         }
     }
     if !(closed) {
         return vec![0, i, 0, 0];
     }
     let mut res: Vec<i32> = vec![1, i, negated, added.len() as i32];
-    let mut k: i32 = 0;
-    while k < (added.len() as i32 as i32) {
+    for k in (0..added.len() as i32) {
         res.push(added[k as usize]);
-        k += 1;
     }
     return res;
 }
@@ -429,79 +430,57 @@ pub fn _build_repeat_slice(
     max_n: i32,
     unbounded: i32,
 ) -> Vec<i32> {
-    let mut atom: Vec<i32> = vec![];
-    let mut k: i32 = atom_start;
-    while k < atom_end {
-        atom.push(toks[k as usize]);
-        k += 1;
-    }
-    let mut out: Vec<i32> = vec![];
-    out.push(TOK_LPAREN);
-    out.push(0);
-    out.push(0);
+    let atom: Vec<i32> = (atom_start..atom_end)
+        .map(|k| toks[k as usize])
+        .collect::<Vec<_>>();
     if m == 0 && unbounded == 0 && max_n == 0 {
-        out.push(TOK_EPS);
-        out.push(0);
-        out.push(0);
-        out.push(TOK_RPAREN);
-        out.push(0);
-        out.push(0);
-        return out;
+        return vec![TOK_LPAREN, 0, 0, TOK_EPS, 0, 0, TOK_RPAREN, 0, 0];
     }
+    let mut out: Vec<i32> = vec![TOK_LPAREN, 0, 0];
     let mut wrote: bool = false;
-    let mut r: i32 = 0;
-    while r < m {
+    for _r in (0..m) {
         if wrote {
-            out.push(TOK_CONCAT);
-            out.push(0);
-            out.push(0);
+            for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                out.push(v);
+            }
         }
-        let mut j: i32 = 0;
-        while j < (atom.len() as i32 as i32) {
+        for j in (0..atom.len() as i32) {
             out.push(atom[j as usize]);
-            j += 1;
         }
         wrote = true;
-        r += 1;
     }
     if unbounded == 1 {
         if wrote {
-            out.push(TOK_CONCAT);
-            out.push(0);
-            out.push(0);
+            for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                out.push(v);
+            }
         }
-        let mut j2: i32 = 0;
-        while j2 < (atom.len() as i32 as i32) {
+        for j2 in (0..atom.len() as i32) {
             out.push(atom[j2 as usize]);
-            j2 += 1;
         }
-        out.push(TOK_STAR);
-        out.push(0);
-        out.push(0);
+        for v in _tok_triple(TOK_STAR, 0, 0) {
+            out.push(v);
+        }
     } else {
         let opt_count: i32 = (max_n - m);
-        let mut q: i32 = 0;
-        while q < opt_count {
+        for _q in (0..opt_count) {
             if wrote {
-                out.push(TOK_CONCAT);
-                out.push(0);
-                out.push(0);
+                for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                    out.push(v);
+                }
             }
-            let mut j3: i32 = 0;
-            while j3 < (atom.len() as i32 as i32) {
+            for j3 in (0..atom.len() as i32) {
                 out.push(atom[j3 as usize]);
-                j3 += 1;
             }
-            out.push(TOK_QMARK);
-            out.push(0);
-            out.push(0);
+            for v in _tok_triple(TOK_QMARK, 0, 0) {
+                out.push(v);
+            }
             wrote = true;
-            q += 1;
         }
     }
-    out.push(TOK_RPAREN);
-    out.push(0);
-    out.push(0);
+    for v in _tok_triple(TOK_RPAREN, 0, 0) {
+        out.push(v);
+    }
     return out;
 }
 
@@ -516,9 +495,9 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
         let a2: i32 = toks[(ti + 2) as usize];
         ti += 3;
         if _is_atom_tag(tag) {
-            post.push(tag);
-            post.push(a1);
-            post.push(a2);
+            for v in _tok_triple(tag, a1, a2) {
+                post.push(v);
+            }
             continue;
         }
         let tok_kind: i32 = match tag {
@@ -532,9 +511,9 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
             _ => 0,
         };
         if tok_kind == 4 {
-            post.push(tag);
-            post.push(0);
-            post.push(0);
+            for v in _tok_triple(tag, 0, 0) {
+                post.push(v);
+            }
             continue;
         }
         if tok_kind == 1 {
@@ -553,9 +532,9 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
                 if top == TOK_LPAREN {
                     break;
                 }
-                post.push(top);
-                post.push(0);
-                post.push(0);
+                for v in _tok_triple(top, 0, 0) {
+                    post.push(v);
+                }
             }
             continue;
         }
@@ -568,9 +547,9 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
                 }
                 if _tok_prec(top2) >= p_cur {
                     osp -= 1;
-                    post.push(top2);
-                    post.push(0);
-                    post.push(0);
+                    for v in _tok_triple(top2, 0, 0) {
+                        post.push(v);
+                    }
                 } else {
                     break;
                 }
@@ -590,9 +569,9 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
         if top3 == TOK_LPAREN {
             return vec![] as Vec<i32>;
         }
-        post.push(top3);
-        post.push(0);
-        post.push(0);
+        for v in _tok_triple(top3, 0, 0) {
+            post.push(v);
+        }
     }
     return post;
 }
@@ -620,11 +599,9 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
             };
             num_states += 1;
             let sid: i32 = num_states;
-            states.push(op_emit);
-            states.push(pa1);
-            states.push(pa2);
-            states.push(0);
-            states.push(0);
+            for v in _state_entry(op_emit, pa1, pa2, 0, 0) {
+                states.push(v);
+            }
             if fsp < (frag_s.len() as i32 as i32) {
                 frag_s[fsp as usize] = sid;
                 frag_e[fsp as usize] = sid;
@@ -662,16 +639,12 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
             let sp: i32 = (num_states + 1);
             let jn: i32 = (num_states + 2);
             num_states += 2;
-            states.push(OP_SPLIT);
-            states.push(0);
-            states.push(0);
-            states.push(s1a);
-            states.push(s2a);
-            states.push(OP_JMP);
-            states.push(0);
-            states.push(0);
-            states.push(0);
-            states.push(0);
+            for v in _state_entry(OP_SPLIT, 0, 0, s1a, s2a) {
+                states.push(v);
+            }
+            for v in _state_entry(OP_JMP, 0, 0, 0, 0) {
+                states.push(v);
+            }
             states[(((e1a - 1) * 5) + 3) as usize] = jn;
             states[(((e2a - 1) * 5) + 3) as usize] = jn;
             frag_s[fsp as usize] = sp;
@@ -688,16 +661,12 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
         let sp_u: i32 = (num_states + 1);
         let jn_u: i32 = (num_states + 2);
         num_states += 2;
-        states.push(OP_SPLIT);
-        states.push(0);
-        states.push(0);
-        states.push(s1u);
-        states.push(jn_u);
-        states.push(OP_JMP);
-        states.push(0);
-        states.push(0);
-        states.push(0);
-        states.push(0);
+        for v in _state_entry(OP_SPLIT, 0, 0, s1u, jn_u) {
+            states.push(v);
+        }
+        for v in _state_entry(OP_JMP, 0, 0, 0, 0) {
+            states.push(v);
+        }
         let valid_u: i32 = match ptag {
             24 => 1,
             25 => 1,
@@ -727,22 +696,16 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
     let mut end_state: i32 = frag_e[0 as usize];
     num_states += 1;
     let match_state: i32 = num_states;
-    states.push(OP_MATCH);
-    states.push(0);
-    states.push(0);
-    states.push(0);
-    states.push(0);
+    for v in _state_entry(OP_MATCH, 0, 0, 0, 0) {
+        states.push(v);
+    }
     states[(((end_state - 1) * 5) + 3) as usize] = match_state;
     let mut out_nfa: Vec<i32> = vec![1, num_states, start_state, cset.len() as i32];
-    let mut si: i32 = 0;
-    while si < (states.len() as i32 as i32) {
+    for si in (0..states.len() as i32) {
         out_nfa.push(states[si as usize]);
-        si += 1;
     }
-    let mut ci: i32 = 0;
-    while ci < (cset.len() as i32 as i32) {
+    for ci in (0..cset.len() as i32) {
         out_nfa.push(cset[ci as usize]);
-        ci += 1;
     }
     return out_nfa;
 }
@@ -772,16 +735,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             }
             let nxt: i32 = pattern[(i + 1) as usize];
             if prev_is_atom {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = TOK_CONCAT;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(TOK_CONCAT);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
             }
             last_atom_start = tlen;
             let sk: i32 = _shorthand_tag(nxt);
@@ -793,16 +754,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 0 => _escape_char_code(nxt),
                 _ => 0,
             };
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = lit_tag;
-                toks[(tlen + 1) as usize] = lit_arg;
-                toks[(tlen + 2) as usize] = 0;
-            } else {
-                toks.push(lit_tag);
-                toks.push(lit_arg);
-                toks.push(0);
+            for v in _tok_triple(lit_tag, lit_arg, 0) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
             last_atom_end = tlen;
             prev_is_atom = true;
             last_is_quant = false;
@@ -819,38 +778,32 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             let neg: i32 = parsed[2 as usize];
             let add_len: i32 = parsed[3 as usize];
             let c_off: i32 = cset.len() as i32;
-            let mut k: i32 = 0;
-            while k < add_len {
-                cset.push(parsed[(4 + k) as usize]);
-                k += 1;
+            for k in (0..add_len) {
+                cset.push(parsed[(4 + (k as i32)) as usize]);
             }
             if prev_is_atom {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = TOK_CONCAT;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(TOK_CONCAT);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
             }
             last_atom_start = tlen;
             let cls_tag: i32 = match neg {
                 1 => TOK_NCHARSET,
                 _ => TOK_CHARSET,
             };
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = cls_tag;
-                toks[(tlen + 1) as usize] = c_off;
-                toks[(tlen + 2) as usize] = add_len;
-            } else {
-                toks.push(cls_tag);
-                toks.push(c_off);
-                toks.push(add_len);
+            for v in _tok_triple(cls_tag, c_off, add_len) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
             last_atom_end = tlen;
             prev_is_atom = true;
             last_is_quant = false;
@@ -860,16 +813,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
         }
         if ck == 3 {
             if prev_is_atom {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = TOK_CONCAT;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(TOK_CONCAT);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
             }
             if gsp < (group_starts.len() as i32 as i32) {
                 group_starts[gsp as usize] = tlen;
@@ -877,16 +828,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 group_starts.push(tlen);
             }
             gsp += 1;
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = TOK_LPAREN;
-                toks[(tlen + 1) as usize] = 0;
-                toks[(tlen + 2) as usize] = 0;
-            } else {
-                toks.push(TOK_LPAREN);
-                toks.push(0);
-                toks.push(0);
+            for v in _tok_triple(TOK_LPAREN, 0, 0) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
             prev_is_atom = false;
             last_is_quant = false;
             last_is_anchor = false;
@@ -901,29 +850,25 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 return _invalid_nfa();
             }
             if !(prev_is_atom) {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = TOK_EPS;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(TOK_EPS);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(TOK_EPS, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
             }
             gsp -= 1;
             let gs: i32 = group_starts[gsp as usize];
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = TOK_RPAREN;
-                toks[(tlen + 1) as usize] = 0;
-                toks[(tlen + 2) as usize] = 0;
-            } else {
-                toks.push(TOK_RPAREN);
-                toks.push(0);
-                toks.push(0);
+            for v in _tok_triple(TOK_RPAREN, 0, 0) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
             last_atom_start = gs;
             last_atom_end = tlen;
             prev_is_atom = true;
@@ -934,27 +879,23 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
         }
         if ck == 5 {
             if !(prev_is_atom) {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = TOK_EPS;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(TOK_EPS);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(TOK_EPS, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
             }
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = TOK_ALT;
-                toks[(tlen + 1) as usize] = 0;
-                toks[(tlen + 2) as usize] = 0;
-            } else {
-                toks.push(TOK_ALT);
-                toks.push(0);
-                toks.push(0);
+            for v in _tok_triple(TOK_ALT, 0, 0) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
             prev_is_atom = false;
             last_is_quant = false;
             last_is_anchor = false;
@@ -982,16 +923,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 _ => 0,
             };
             if q_tag != 0 {
-                if (tlen + 2) < (toks.len() as i32 as i32) {
-                    toks[tlen as usize] = q_tag;
-                    toks[(tlen + 1) as usize] = 0;
-                    toks[(tlen + 2) as usize] = 0;
-                } else {
-                    toks.push(q_tag);
-                    toks.push(0);
-                    toks.push(0);
+                for v in _tok_triple(q_tag, 0, 0) {
+                    if tlen < (toks.len() as i32 as i32) {
+                        toks[tlen as usize] = v;
+                    } else {
+                        toks.push(v);
+                    }
+                    tlen += 1;
                 }
-                tlen += 3;
                 i += 1;
             } else {
                 let br: Vec<i32> = _parse_brace_quant(pattern, i);
@@ -1010,15 +949,13 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                     br[4 as usize],
                 );
                 tlen = last_atom_start;
-                let mut ri: i32 = 0;
-                while ri < (rep.len() as i32 as i32) {
+                for ri in (0..rep.len() as i32) {
                     if tlen < (toks.len() as i32 as i32) {
                         toks[tlen as usize] = rep[ri as usize];
                     } else {
                         toks.push(rep[ri as usize]);
                     }
                     tlen += 1;
-                    ri += 1;
                 }
                 last_atom_end = tlen;
                 i = br[1 as usize];
@@ -1029,16 +966,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             continue;
         }
         if prev_is_atom {
-            if (tlen + 2) < (toks.len() as i32 as i32) {
-                toks[tlen as usize] = TOK_CONCAT;
-                toks[(tlen + 1) as usize] = 0;
-                toks[(tlen + 2) as usize] = 0;
-            } else {
-                toks.push(TOK_CONCAT);
-                toks.push(0);
-                toks.push(0);
+            for v in _tok_triple(TOK_CONCAT, 0, 0) {
+                if tlen < (toks.len() as i32 as i32) {
+                    toks[tlen as usize] = v;
+                } else {
+                    toks.push(v);
+                }
+                tlen += 1;
             }
-            tlen += 3;
         }
         last_atom_start = tlen;
         let a_tag: i32 = match c {
@@ -1058,16 +993,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             36 => true,
             _ => false,
         };
-        if (tlen + 2) < (toks.len() as i32 as i32) {
-            toks[tlen as usize] = a_tag;
-            toks[(tlen + 1) as usize] = a_arg;
-            toks[(tlen + 2) as usize] = 0;
-        } else {
-            toks.push(a_tag);
-            toks.push(a_arg);
-            toks.push(0);
+        for v in _tok_triple(a_tag, a_arg, 0) {
+            if tlen < (toks.len() as i32 as i32) {
+                toks[tlen as usize] = v;
+            } else {
+                toks.push(v);
+            }
+            tlen += 1;
         }
-        tlen += 3;
         last_atom_end = tlen;
         prev_is_atom = true;
         last_is_quant = false;
@@ -1077,16 +1010,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
         return _invalid_nfa();
     }
     if !(prev_is_atom) {
-        if (tlen + 2) < (toks.len() as i32 as i32) {
-            toks[tlen as usize] = TOK_EPS;
-            toks[(tlen + 1) as usize] = 0;
-            toks[(tlen + 2) as usize] = 0;
-        } else {
-            toks.push(TOK_EPS);
-            toks.push(0);
-            toks.push(0);
+        for v in _tok_triple(TOK_EPS, 0, 0) {
+            if tlen < (toks.len() as i32 as i32) {
+                toks[tlen as usize] = v;
+            } else {
+                toks.push(v);
+            }
+            tlen += 1;
         }
-        tlen += 3;
     }
     let post: Vec<i32> = _shunting_yard(&toks, tlen);
     if (post.len() as i32 as i32) == 0 {
@@ -1112,12 +1043,7 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
         return 0;
     }
     let cbase: i32 = (4 + (num_states * 5));
-    let mut vis: Vec<i32> = vec![];
-    let mut vi: i32 = 0;
-    while vi < num_states {
-        vis.push(0);
-        vi += 1;
-    }
+    let mut vis: Vec<i32> = (0..num_states).map(|_vi| 0).collect::<Vec<_>>();
     let mut gen: i32 = 1;
     let mut cur: Vec<i32> = vec![];
     let mut work: Vec<i32> = vec![start_state];
@@ -1152,37 +1078,37 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
                 if !(require_end) || pos == tlen {
                     best = (pos + 1);
                 }
-            } else {
-                if eps_act == 2 {
-                    let o1: i32 = nfa[(off + 3) as usize];
-                    if o1 != 0 {
-                        work.push(o1);
-                    }
-                } else {
-                    if eps_act == 3 {
-                        let o1s: i32 = nfa[(off + 3) as usize];
-                        let o2s: i32 = nfa[(off + 4) as usize];
-                        if o1s != 0 {
-                            work.push(o1s);
-                        }
-                        if o2s != 0 {
-                            work.push(o2s);
-                        }
-                    } else {
-                        if eps_act == 5 {
-                            if pos == tlen {
-                                let o1e: i32 = nfa[(off + 3) as usize];
-                                if o1e != 0 {
-                                    work.push(o1e);
-                                }
-                            }
-                        } else {
-                            if eps_act == 0 {
-                                cur.push(s);
-                            }
-                        }
+                continue;
+            }
+            if eps_act == 2 {
+                let o1: i32 = nfa[(off + 3) as usize];
+                if o1 != 0 {
+                    work.push(o1);
+                }
+                continue;
+            }
+            if eps_act == 3 {
+                let o1s: i32 = nfa[(off + 3) as usize];
+                let o2s: i32 = nfa[(off + 4) as usize];
+                if o1s != 0 {
+                    work.push(o1s);
+                }
+                if o2s != 0 {
+                    work.push(o2s);
+                }
+                continue;
+            }
+            if eps_act == 5 {
+                if pos == tlen {
+                    let o1e: i32 = nfa[(off + 3) as usize];
+                    if o1e != 0 {
+                        work.push(o1e);
                     }
                 }
+                continue;
+            }
+            if eps_act == 0 {
+                cur.push(s);
             }
         }
         if pos >= tlen {
@@ -1193,8 +1119,7 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
         }
         let ch: i32 = text[pos as usize];
         let mut next_work: Vec<i32> = vec![];
-        let mut ci: i32 = 0;
-        while ci < (cur.len() as i32 as i32) {
+        for ci in (0..cur.len() as i32) {
             let cs: i32 = cur[ci as usize];
             let coff: i32 = (4 + ((cs - 1) * 5));
             if _state_matches_char(nfa, cbase, coff, ch) {
@@ -1203,7 +1128,6 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
                     next_work.push(nxt_s);
                 }
             }
-            ci += 1;
         }
         cur = vec![] as Vec<i32>;
         work = next_work;
@@ -1235,13 +1159,11 @@ pub fn nfa_search_span(nfa: &Vec<i32>, text: &Vec<i32>, from_pos: i32) -> Vec<i3
         return vec![] as Vec<i32>;
     }
     let tlen: i32 = text.len() as i32;
-    let mut pos: i32 = from_pos;
-    while pos <= tlen {
+    for pos in (from_pos..(tlen + 1)) {
         let res: i32 = _nfa_sim(nfa, text, pos, false);
         if res > 0 {
             return vec![pos, (res - 1)];
         }
-        pos += 1;
     }
     return vec![] as Vec<i32>;
 }

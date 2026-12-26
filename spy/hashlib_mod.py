@@ -150,24 +150,39 @@ def sha256_k() -> List[c_uint64]:
     ]
 
 
+def _word32_to_bytes(word: c_uint64) -> List[c_uint64]:
+    w: c_uint64 = mask32(word)
+    return [
+        mask_byte(w >> 24),
+        mask_byte(w >> 16),
+        mask_byte(w >> 8),
+        mask_byte(w),
+    ]
+
+
+def _bytes_eq(a: List[c_uint64], b: List[c_uint64]) -> bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):
+        if a[i] != b[i]:
+            return False
+    return True
+
+
 def sha256_schedule(block_bytes: List[c_uint64]) -> List[c_uint64]:
     w: List[c_uint64] = []
-    i: int = 0
-    while i < 16:
+    for i in range(16):
         b0: c_uint64 = mask_byte(block_bytes[i * 4])
         b1: c_uint64 = mask_byte(block_bytes[i * 4 + 1])
         b2: c_uint64 = mask_byte(block_bytes[i * 4 + 2])
         b3: c_uint64 = mask_byte(block_bytes[i * 4 + 3])
         val: c_uint64 = (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
         w.append(val)
-        i = i + 1
-    j: int = 16
-    while j < 64:
+    for j in range(16, 64):
         s0: c_uint64 = small_sigma0(w[j - 15])
         s1: c_uint64 = small_sigma1(w[j - 2])
         next_w: c_uint64 = add32(add32(w[j - 16], s0), add32(w[j - 7], s1))
         w.append(next_w)
-        j = j + 1
     return w
 
 
@@ -184,8 +199,7 @@ def sha256_compress(
     f: c_uint64 = state[5]
     g: c_uint64 = state[6]
     h: c_uint64 = state[7]
-    i: int = 0
-    while i < 64:
+    for i in range(64):
         ki: c_uint64 = mask32(k[i])
         wi: c_uint64 = mask32(w[i])
         t1: c_uint64 = add32(add32(add32(h, big_sigma1(e)), ch(e, f, g)), add32(ki, wi))
@@ -198,7 +212,6 @@ def sha256_compress(
         c = b
         b = a
         a = add32(t1, t2)
-        i = i + 1
     return [
         add32(state[0], a),
         add32(state[1], b),
@@ -213,54 +226,38 @@ def sha256_compress(
 
 def sha256_pad(msg: List[c_uint64]) -> List[c_uint64]:
     out: List[c_uint64] = []
-    i: int = 0
-    n: int = len(msg)
     mlen: c_uint64 = 0
     one: c_uint64 = word32(0, 1)
-    while i < n:
-        out.append(mask_byte(msg[i]))
+    for b in msg:
+        out.append(mask_byte(b))
         mlen = mlen + one
-        i = i + 1
     out.append(0x80)
     while (len(out) % 64) != 56:
         out.append(0)
     bit_len_lo: c_uint64 = mask32(mlen * 8)
     bit_len_hi: c_uint64 = mask32(mlen >> 29)
-    out.append(mask_byte(bit_len_hi >> 24))
-    out.append(mask_byte(bit_len_hi >> 16))
-    out.append(mask_byte(bit_len_hi >> 8))
-    out.append(mask_byte(bit_len_hi))
-    out.append(mask_byte(bit_len_lo >> 24))
-    out.append(mask_byte(bit_len_lo >> 16))
-    out.append(mask_byte(bit_len_lo >> 8))
-    out.append(mask_byte(bit_len_lo))
+    for b in _word32_to_bytes(bit_len_hi):
+        out.append(b)
+    for b in _word32_to_bytes(bit_len_lo):
+        out.append(b)
     return out
 
 
 def sha256_state_to_bytes(state: List[c_uint64]) -> List[c_uint64]:
     out: List[c_uint64] = []
-    i: int = 0
-    while i < 8:
-        word: c_uint64 = mask32(state[i])
-        out.append(mask_byte(word >> 24))
-        out.append(mask_byte(word >> 16))
-        out.append(mask_byte(word >> 8))
-        out.append(mask_byte(word))
-        i = i + 1
+    for i in range(8):
+        for b in _word32_to_bytes(state[i]):
+            out.append(b)
     return out
 
 
 def sha256_digest_bytes(msg: List[c_uint64]) -> List[c_uint64]:
     padded: List[c_uint64] = sha256_pad(msg)
     state: List[c_uint64] = sha256_init()
-    offset: int = 0
     total: int = len(padded)
+    offset: int = 0
     while offset < total:
-        block: List[c_uint64] = []
-        j: int = 0
-        while j < 64:
-            block.append(padded[offset + j])
-            j = j + 1
+        block: List[c_uint64] = [padded[offset + j] for j in range(64)]
         state = sha256_compress(state, block)
         offset = offset + 64
     return sha256_state_to_bytes(state)
@@ -288,14 +285,7 @@ def check_sha256_empty_nist() -> bool:
         0x27, 0xAE, 0x41, 0xE4, 0x64, 0x9B, 0x93, 0x4C,
         0xA4, 0x95, 0x99, 0x1B, 0x78, 0x52, 0xB8, 0x55,
     ]
-    if len(d) != 32:
-        return False
-    i: int = 0
-    while i < 32:
-        if d[i] != expected[i]:
-            return False
-        i = i + 1
-    return True
+    return _bytes_eq(d, expected)
 
 
 def check_sha256_abc_nist() -> bool:
@@ -306,14 +296,7 @@ def check_sha256_abc_nist() -> bool:
         0xB0, 0x03, 0x61, 0xA3, 0x96, 0x17, 0x7A, 0x9C,
         0xB4, 0x10, 0xFF, 0x61, 0xF2, 0x00, 0x15, 0xAD,
     ]
-    if len(d) != 32:
-        return False
-    i: int = 0
-    while i < 32:
-        if d[i] != expected[i]:
-            return False
-        i = i + 1
-    return True
+    return _bytes_eq(d, expected)
 
 
 @lemma
