@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import struct
-from typing import Generator, List, Optional, Tuple, Union
+from typing import Generator, List, Optional, Tuple, Union, overload
 
 from stdlib import pathlib
 
@@ -117,6 +117,14 @@ def rename(src: PathLike, dst: PathLike) -> None:
     db = ds.encode("utf-8")
     msg, err = take_str(_ffi, _lib, _lib.py_os_rename(sb, len(sb), db, len(db)))
     _check_err(err, msg, ss)
+
+
+@overload
+def listdir(path: str = ".") -> List[str]: ...
+
+
+@overload
+def listdir(path: pathlib.Path) -> List[pathlib.Path]: ...
 
 
 def listdir(path: PathLike = ".") -> Union[List[str], List[pathlib.Path]]:

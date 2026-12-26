@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Callable, List
 
-import spy_ast
+import spy_ast  # type: ignore[import-not-found]
 
 
 class _MatchExprLowerer(ast.NodeTransformer):

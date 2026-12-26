@@ -1,4 +1,4 @@
-from typing import Optional, Union
+from typing import Any, ClassVar, Optional, Union
 
 from stdlib._cffi_util import load_rust_ffi
 
@@ -220,6 +220,8 @@ class timedelta:
 class timezone:
     """Minimal fixed-offset timezone compatible with datetime.fromisoformat."""
 
+    utc: ClassVar["timezone"]
+
     def __init__(self, offset: timedelta, name: Optional[str] = None) -> None:
         if not isinstance(offset, timedelta):
             raise TypeError("offset must be a timedelta")
@@ -404,25 +406,33 @@ class datetime:
         if not isinstance(other, datetime):
             return NotImplemented
         self._check_comparable(other)
-        return self._cmp_key() < other._cmp_key()
+        k1: Any = self._cmp_key()
+        k2: Any = other._cmp_key()
+        return bool(k1 < k2)
 
     def __le__(self, other: object) -> bool:
         if not isinstance(other, datetime):
             return NotImplemented
         self._check_comparable(other)
-        return self._cmp_key() <= other._cmp_key()
+        k1: Any = self._cmp_key()
+        k2: Any = other._cmp_key()
+        return bool(k1 <= k2)
 
     def __gt__(self, other: object) -> bool:
         if not isinstance(other, datetime):
             return NotImplemented
         self._check_comparable(other)
-        return self._cmp_key() > other._cmp_key()
+        k1: Any = self._cmp_key()
+        k2: Any = other._cmp_key()
+        return bool(k1 > k2)
 
     def __ge__(self, other: object) -> bool:
         if not isinstance(other, datetime):
             return NotImplemented
         self._check_comparable(other)
-        return self._cmp_key() >= other._cmp_key()
+        k1: Any = self._cmp_key()
+        k2: Any = other._cmp_key()
+        return bool(k1 >= k2)
 
     def __hash__(self) -> int:
         return hash((self.tzinfo is not None, self._cmp_key()))

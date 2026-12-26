@@ -17,6 +17,7 @@ from __future__ import annotations
 import builtins as _py
 import math as _math
 import operator as _operator
+from typing import Any as _Any
 
 from stdlib._cffi_util import load_rust_ffi, take_str
 
@@ -236,7 +237,7 @@ def ascii(obj):
 # ── 2. Types & constructors ─────────────────────────────────────
 
 
-def int(x=_SENTINEL, base=_SENTINEL):
+def int(x: _Any = _SENTINEL, base: _Any = _SENTINEL) -> _py.int:
     if x is _SENTINEL:
         if base is not _SENTINEL:
             raise _py.TypeError("int() missing string argument")
@@ -255,21 +256,23 @@ def int(x=_SENTINEL, base=_SENTINEL):
     return _py.int(x, base)
 
 
-def float(x=0.0):
+def float(x: _Any = 0.0) -> _py.float:
     return _py.float(x)
 
 
-def complex(real=0, imag=_SENTINEL):
+def complex(real: _Any = 0, imag: _Any = _SENTINEL) -> _py.complex:
     if imag is _SENTINEL:
         return _py.complex(real)
     return _py.complex(real, imag)
 
 
-def bool(x=False):
+def bool(x: _Any = False) -> _py.bool:
     return _py.bool(x)
 
 
-def str(obj="", encoding=_SENTINEL, errors=_SENTINEL):
+def str(
+    obj: _Any = "", encoding: _Any = _SENTINEL, errors: _Any = _SENTINEL
+) -> _py.str:
     if encoding is _SENTINEL and errors is _SENTINEL:
         return _py.str(obj)
     if _py.isinstance(obj, (_py.bytes, _py.bytearray)):
@@ -287,7 +290,9 @@ def str(obj="", encoding=_SENTINEL, errors=_SENTINEL):
     return _py.str(obj, encoding, errors)
 
 
-def bytes(source=_SENTINEL, encoding=_SENTINEL, errors=_SENTINEL):
+def bytes(
+    source: _Any = _SENTINEL, encoding: _Any = _SENTINEL, errors: _Any = _SENTINEL
+) -> _py.bytes:
     if source is _SENTINEL:
         return _py.bytes()
     if encoding is _SENTINEL:
@@ -297,7 +302,9 @@ def bytes(source=_SENTINEL, encoding=_SENTINEL, errors=_SENTINEL):
     return _py.bytes(source, encoding, errors)
 
 
-def bytearray(source=_SENTINEL, encoding=_SENTINEL, errors=_SENTINEL):
+def bytearray(
+    source: _Any = _SENTINEL, encoding: _Any = _SENTINEL, errors: _Any = _SENTINEL
+) -> _py.bytearray:
     if source is _SENTINEL:
         return _py.bytearray()
     if encoding is _SENTINEL:
@@ -307,33 +314,33 @@ def bytearray(source=_SENTINEL, encoding=_SENTINEL, errors=_SENTINEL):
     return _py.bytearray(source, encoding, errors)
 
 
-def memoryview(obj):
+def memoryview(obj: _Any) -> _py.memoryview:
     return _py.memoryview(obj)
 
 
-def list(iterable=_SENTINEL):
+def list(iterable: _Any = _SENTINEL) -> _py.list[_Any]:
     if iterable is _SENTINEL:
         return []
     return _py.list(iterable)
 
 
-def tuple(iterable=_SENTINEL):
+def tuple(iterable: _Any = _SENTINEL) -> _py.tuple[_Any, ...]:
     if iterable is _SENTINEL:
         return ()
     return _py.tuple(iterable)
 
 
-def dict(*args, **kwargs):
+def dict(*args: _Any, **kwargs: _Any) -> _py.dict[_Any, _Any]:
     return _py.dict(*args, **kwargs)
 
 
-def set(iterable=_SENTINEL):
+def set(iterable: _Any = _SENTINEL) -> _py.set[_Any]:
     if iterable is _SENTINEL:
         return _py.set()
     return _py.set(iterable)
 
 
-def frozenset(iterable=_SENTINEL):
+def frozenset(iterable: _Any = _SENTINEL) -> _py.frozenset[_Any]:
     if iterable is _SENTINEL:
         return _py.frozenset()
     return _py.frozenset(iterable)
@@ -563,16 +570,17 @@ def slice(*args):
 # ── 6. Objects & introspection ──────────────────────────────────
 
 
-def type(*args):
+def type(*args: _Any) -> _Any:
     return _py.type(*args)
 
 
-def isinstance(obj, classinfo):
+def isinstance(obj: _Any, classinfo: _Any) -> _py.bool:
     return _py.isinstance(obj, _unwrap_classinfo(classinfo))
 
 
-def issubclass(cls, classinfo):
-    return _py.issubclass(_unwrap_classinfo(cls), _unwrap_classinfo(classinfo))
+def issubclass(cls: _Any, classinfo: _Any) -> _py.bool:
+    unwrapped_cls: _Any = _unwrap_classinfo(cls)
+    return _py.issubclass(unwrapped_cls, _unwrap_classinfo(classinfo))
 
 
 def getattr(*args):
