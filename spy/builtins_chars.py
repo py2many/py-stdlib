@@ -21,115 +21,80 @@ def is_surrogate(c: c_int64) -> bool:
 def chr_utf8_len(c: UnicodeScalar) -> int:
     if c <= 127:
         return 1
-    else:
-        if c <= 2047:
-            return 2
-        else:
-            if c <= 65535:
-                return 3
-            else:
-                return 4
+    if c <= 2047:
+        return 2
+    if c <= 65535:
+        return 3
+    return 4
+
+
+def _utf8_tier(c: c_int64) -> int:
+    if c <= 127:
+        return 1
+    if c <= 2047:
+        return 2
+    if c <= 65535:
+        return 3
+    return 4
 
 
 def utf8_encode_scalar(c: c_int64) -> List[c_int64]:
-    out: List[c_int64] = []
-    tier: int = 4
-    if c <= 127:
-        tier = 1
-    else:
-        if c <= 2047:
-            tier = 2
-        else:
-            if c <= 65535:
-                tier = 3
-    match tier:
-        1:
-            out.append(c)
-        2:
-            out.append(192 + (c // 64))
-            out.append(128 + (c % 64))
-        3:
-            out.append(224 + (c // 4096))
-            out.append(128 + ((c // 64) % 64))
-            out.append(128 + (c % 64))
-        _:
-            out.append(240 + (c // 262144))
-            out.append(128 + ((c // 4096) % 64))
-            out.append(128 + ((c // 64) % 64))
-            out.append(128 + (c % 64))
-    return out
+    return match _utf8_tier(c):
+        1: [c]
+        2: [192 + (c // 64), 128 + (c % 64)]
+        3: [224 + (c // 4096), 128 + ((c // 64) % 64), 128 + (c % 64)]
+        _: [240 + (c // 262144), 128 + ((c // 4096) % 64), 128 + ((c // 64) % 64), 128 + (c % 64)]
+
+
+def _is_cont(b: c_int64) -> bool:
+    return b >= 128 and b <= 191
+
+
+def _utf8_dec1(a0: c_int64) -> c_int64:
+    return a0 if a0 >= 0 and a0 <= 127 else 0 - 1
+
+
+def _utf8_dec2(b0: c_int64, b1: c_int64) -> c_int64:
+    err: c_int64 = 0 - 1
+    if b0 >= 194 and b0 <= 223 and _is_cont(b1):
+        cp: c_int64 = (b0 - 192) * 64 + (b1 - 128)
+        return cp
+    return err
+
+
+def _utf8_dec3(c0: c_int64, c1: c_int64, c2: c_int64) -> c_int64:
+    err: c_int64 = 0 - 1
+    if not (c0 >= 224 and c0 <= 239 and _is_cont(c1) and _is_cont(c2)):
+        return err
+    cp: c_int64 = (c0 - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128)
+    if cp < 2048:
+        return err
+    if cp >= 55296 and cp <= 57343:
+        return err
+    return cp
+
+
+def _utf8_dec4(d0: c_int64, d1: c_int64, d2: c_int64, d3: c_int64) -> c_int64:
+    err: c_int64 = 0 - 1
+    if not (d0 >= 240 and d0 <= 244 and _is_cont(d1) and _is_cont(d2) and _is_cont(d3)):
+        return err
+    cp: c_int64 = (d0 - 240) * 262144 + (d1 - 128) * 4096 + (d2 - 128) * 64 + (d3 - 128)
+    if cp >= 65536 and cp <= 1114111:
+        return cp
+    return err
 
 
 def utf8_to_ord(bs: List[c_int64]) -> c_int64:
-    err: c_int64 = 0 - 1
-    n: int = len(bs)
-    match n:
-        1:
-            a0: c_int64 = bs[0]
-            if a0 >= 0 and a0 <= 127:
-                return a0
-            return err
-        2:
-            b0: c_int64 = bs[0]
-            b1: c_int64 = bs[1]
-            if b0 >= 194 and b0 <= 223 and b1 >= 128 and b1 <= 191:
-                cp2: c_int64 = (b0 - 192) * 64 + (b1 - 128)
-                return cp2
-            return err
-        3:
-            c0: c_int64 = bs[0]
-            c1: c_int64 = bs[1]
-            c2: c_int64 = bs[2]
-            if (
-                c0 >= 224
-                and c0 <= 239
-                and c1 >= 128
-                and c1 <= 191
-                and c2 >= 128
-                and c2 <= 191
-            ):
-                cp3: c_int64 = (c0 - 224) * 4096 + (c1 - 128) * 64 + (c2 - 128)
-                if cp3 >= 2048 and (cp3 < 55296 or cp3 > 57343):
-                    return cp3
-            return err
-        4:
-            d0: c_int64 = bs[0]
-            d1: c_int64 = bs[1]
-            d2: c_int64 = bs[2]
-            d3: c_int64 = bs[3]
-            if (
-                d0 >= 240
-                and d0 <= 244
-                and d1 >= 128
-                and d1 <= 191
-                and d2 >= 128
-                and d2 <= 191
-                and d3 >= 128
-                and d3 <= 191
-            ):
-                cp4: c_int64 = (
-                    (d0 - 240) * 262144
-                    + (d1 - 128) * 4096
-                    + (d2 - 128) * 64
-                    + (d3 - 128)
-                )
-                if cp4 >= 65536 and cp4 <= 1114111:
-                    return cp4
-            return err
-        _:
-            return err
+    return match len(bs):
+        1: _utf8_dec1(bs[0])
+        2: _utf8_dec2(bs[0], bs[1])
+        3: _utf8_dec3(bs[0], bs[1], bs[2])
+        4: _utf8_dec4(bs[0], bs[1], bs[2], bs[3])
+        _: 0 - 1
 
 
 def hex_digit_lower(d: c_int64) -> c_int64:
-    ten: c_int64 = 10
-    forty8: c_int64 = 48
-    eighty7: c_int64 = 87
-    if d < ten:
-        r1: c_int64 = forty8 + d
-        return r1
-    else:
-        r2: c_int64 = eighty7 + d
-        return r2
+    return 48 + d if d < 10 else 87 + d
 
 
 def int_to_base_bytes(n: c_int64, radix: c_int64) -> List[c_int64]:
@@ -174,46 +139,44 @@ def hex_padded_digits(val: c_int64, width: int) -> List[c_int64]:
     return res
 
 
+def _hex_tier(c: c_int64) -> int:
+    if c >= 0 and c <= 255:
+        return 1
+    if c >= 256 and c <= 65535:
+        return 2
+    return 3
+
+
+def _hex_escape(c: c_int64) -> List[c_int64]:
+    tier: int = _hex_tier(c)
+    esc_ch: c_int64 = match tier:
+        1: 120
+        2: 117
+        _: 85
+    width: int = match tier:
+        1: 2
+        2: 4
+        _: 8
+    out: List[c_int64] = [92, esc_ch]
+    for d in hex_padded_digits(c, width):
+        out.append(d)
+    return out
+
+
+def ascii_escape_codepoint(c: c_int64) -> List[c_int64]:
+    return match c:
+        '\\': [92, 92]
+        '\t': [92, 116]
+        '\n': [92, 110]
+        13: [92, 114]
+        _: [c] if c >= 32 and c <= 126 else _hex_escape(c)
+
+
 def ascii_escape_codepoints(cps: List[c_int64]) -> List[c_int64]:
     out: List[c_int64] = []
-    i: int = 0
-    while i < len(cps):
-        c: c_int64 = cps[i]
-        esc: c_int64 = match c:
-            '\\': 92
-            '\t': 116
-            '\n': 110
-            13: 114
-            _: 0
-        if esc != 0:
-            out.append(92)
-            out.append(esc)
-        else:
-            if c >= 32 and c <= 126:
-                out.append(c)
-            else:
-                hex_tier: int = 3
-                if c >= 0 and c <= 255:
-                    hex_tier = 1
-                else:
-                    if c >= 256 and c <= 65535:
-                        hex_tier = 2
-                esc_ch: c_int64 = match hex_tier:
-                    1: 120
-                    2: 117
-                    _: 85
-                width: int = match hex_tier:
-                    1: 2
-                    2: 4
-                    _: 8
-                out.append(92)
-                out.append(esc_ch)
-                hx: List[c_int64] = hex_padded_digits(c, width)
-                j: int = 0
-                while j < len(hx):
-                    out.append(hx[j])
-                    j = j + 1
-        i = i + 1
+    for c in cps:
+        for b in ascii_escape_codepoint(c):
+            out.append(b)
     return out
 
 

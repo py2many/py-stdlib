@@ -61,53 +61,38 @@ def skip_ws(data: List[c_int64], pos: int) -> int:
 
 
 def _utf8_bytes(cp: c_int64) -> List[c_int64]:
-    u: List[c_int64] = []
     if cp < 0x80:
-        u.append(cp)
-    elif cp < 0x800:
-        u.append(0xC0 + (cp // 64))
-        u.append(0x80 + (cp % 64))
-    elif cp < 0x10000:
-        u.append(0xE0 + (cp // 4096))
-        u.append(0x80 + ((cp // 64) % 64))
-        u.append(0x80 + (cp % 64))
-    else:
-        u.append(0xF0 + (cp // 262144))
-        u.append(0x80 + ((cp // 4096) % 64))
-        u.append(0x80 + ((cp // 64) % 64))
-        u.append(0x80 + (cp % 64))
-    return u
+        return [cp]
+    if cp < 0x800:
+        return [0xC0 + (cp // 64), 0x80 + (cp % 64)]
+    if cp < 0x10000:
+        return [0xE0 + (cp // 4096), 0x80 + ((cp // 64) % 64), 0x80 + (cp % 64)]
+    return [0xF0 + (cp // 262144), 0x80 + ((cp // 4096) % 64), 0x80 + ((cp // 64) % 64), 0x80 + (cp % 64)]
+
+
+def _escape_control_byte(b: c_int64) -> List[c_int64]:
+    if b >= 0 and b < 32:
+        return [92, 117, 48, 48, to_hex_byte(b // 16), to_hex_byte(b % 16)]
+    return [b]
+
+
+def escape_json_byte(b: c_int64) -> List[c_int64]:
+    return match b:
+        '"': [92, 34]
+        '\\': [92, 92]
+        8: [92, 98]
+        12: [92, 102]
+        10: [92, 110]
+        13: [92, 114]
+        9: [92, 116]
+        _: _escape_control_byte(b)
 
 
 def escape_json_bytes(data: List[c_int64]) -> List[c_int64]:
     out: List[c_int64] = []
-    n: int = len(data)
-    i: int = 0
-    while i < n:
-        b: c_int64 = data[i]
-        esc_ch: c_int64 = match b:
-            '"': 34
-            '\\': 92
-            8: 98
-            12: 102
-            10: 110
-            13: 114
-            9: 116
-            _: 0
-        if esc_ch != 0:
-            out.append(92)
-            out.append(esc_ch)
-        elif b >= 0 and b < 32:
-            # \u00XX
-            out.append(92)
-            out.append(117)
-            out.append(48)
-            out.append(48)
-            out.append(to_hex_byte(b // 16))
-            out.append(to_hex_byte(b % 16))
-        else:
-            out.append(b)
-        i = i + 1
+    for b in data:
+        for e in escape_json_byte(b):
+            out.append(e)
     return out
 
 
@@ -119,13 +104,7 @@ def _parse_hex4(data: List[c_int64], pos: int) -> c_int64:
     d1: c_int64 = hex_digit_val(data[pos + 1])
     d2: c_int64 = hex_digit_val(data[pos + 2])
     d3: c_int64 = hex_digit_val(data[pos + 3])
-    if d0 < 0:
-        return err
-    if d1 < 0:
-        return err
-    if d2 < 0:
-        return err
-    if d3 < 0:
+    if d0 < 0 or d1 < 0 or d2 < 0 or d3 < 0:
         return err
     return d0 * 4096 + d1 * 256 + d2 * 16 + d3
 
@@ -144,17 +123,33 @@ def _simple_escape_byte(nxt: c_int64) -> c_int64:
         _: err
 
 
+def _is_u_byte(b: c_int64) -> bool:
+    return match b:
+        'u': True
+        _: False
+
+
+def _surrogate_codepoint(data: List[c_int64], pos: int, high: c_int64) -> c_int64:
+    err: c_int64 = 0 - 1
+    if high < 0xD800 or high > 0xDBFF:
+        return err
+    if pos + 12 > len(data):
+        return err
+    if data[pos + 6] != 92 or data[pos + 7] != 117:
+        return err
+    low: c_int64 = _parse_hex4(data, pos + 8)
+    if low < 0xDC00 or low > 0xDFFF:
+        return err
+    return 0x10000 + (high - 0xD800) * 1024 + (low - 0xDC00)
+
+
 def unescape_json_bytes(data: List[c_int64]) -> List[c_int64]:
     out: List[c_int64] = []
     n: int = len(data)
     i: int = 0
     while i < n:
         b: c_int64 = data[i]
-        if b != 92:
-            out.append(b)
-            i = i + 1
-            continue
-        if i + 1 >= n:
+        if b != 92 or i + 1 >= n:
             out.append(b)
             i = i + 1
             continue
@@ -164,10 +159,7 @@ def unescape_json_bytes(data: List[c_int64]) -> List[c_int64]:
             out.append(simple)
             i = i + 2
             continue
-        is_u: bool = match nxt:
-            'u': True
-            _: False
-        if not is_u:
+        if not _is_u_byte(nxt):
             out.append(b)
             i = i + 1
             continue
@@ -176,27 +168,56 @@ def unescape_json_bytes(data: List[c_int64]) -> List[c_int64]:
             out.append(b)
             i = i + 1
             continue
+        pair_cp: c_int64 = _surrogate_codepoint(data, i, cp)
         step: int = 6
         full_cp: c_int64 = cp
-        if cp >= 0xD800 and cp <= 0xDBFF:
-            if i + 12 <= n:
-                if data[i + 6] == 92 and data[i + 7] == 117:
-                    low: c_int64 = _parse_hex4(data, i + 8)
-                    if low >= 0xDC00 and low <= 0xDFFF:
-                        full_cp = (
-                            0x10000
-                            + (cp - 0xD800) * 1024
-                            + (low - 0xDC00)
-                        )
-                        step = 12
-        u: List[c_int64] = _utf8_bytes(full_cp)
-        j: int = 0
-        ulen: int = len(u)
-        while j < ulen:
-            out.append(u[j])
-            j = j + 1
+        if pair_cp >= 0:
+            full_cp = pair_cp
+            step = 12
+        for ub in _utf8_bytes(full_cp):
+            out.append(ub)
         i = i + step
     return out
+
+
+def _scan_digits(data: List[c_int64], start: int) -> int:
+    n: int = len(data)
+    i: int = start
+    while i < n and is_ascii_digit(data[i]):
+        i = i + 1
+    return i
+
+
+def _is_minus(b: c_int64) -> bool:
+    return match b:
+        '-': True
+        _: False
+
+
+def _is_zero(b: c_int64) -> bool:
+    return match b:
+        '0': True
+        _: False
+
+
+def _is_dot(b: c_int64) -> bool:
+    return match b:
+        '.': True
+        _: False
+
+
+def _is_exp(b: c_int64) -> bool:
+    return match b:
+        'e': True
+        'E': True
+        _: False
+
+
+def _is_sign(b: c_int64) -> bool:
+    return match b:
+        '+': True
+        '-': True
+        _: False
 
 
 def validate_json_number(data: List[c_int64], start: int) -> int:
@@ -209,64 +230,36 @@ def validate_json_number(data: List[c_int64], start: int) -> int:
     i: int = start
     if i >= n:
         return err
-    d_lead: c_int64 = data[i]
-    lead_sign: bool = match d_lead:
-        '-': True
-        _: False
-    if lead_sign:
+    if _is_minus(data[i]):
         i = i + 1
         if i >= n:
             return err
     d_int: c_int64 = data[i]
-    lead_zero: bool = match d_int:
-        '0': True
-        _: False
+    lead_zero: bool = _is_zero(d_int)
     if lead_zero:
         i = i + 1
         if i < n and is_ascii_digit(data[i]):
             return err
-    elif d_int >= 49 and d_int <= 57:
+    if not lead_zero:
+        if d_int < 49 or d_int > 57:
+            return err
+        i = _scan_digits(data, i + 1)
+    if i < n and _is_dot(data[i]):
         i = i + 1
-        while i < n and is_ascii_digit(data[i]):
-            i = i + 1
-    else:
-        return err
-    if i < n:
-        d_dot: c_int64 = data[i]
-        has_dot: bool = match d_dot:
-            '.': True
-            _: False
-        if has_dot:
+        if i >= n or not is_ascii_digit(data[i]):
+            return err
+        i = _scan_digits(data, i)
+    if i < n and _is_exp(data[i]):
+        i = i + 1
+        if i >= n:
+            return err
+        if _is_sign(data[i]):
             i = i + 1
             if i >= n:
                 return err
-            if not is_ascii_digit(data[i]):
-                return err
-            while i < n and is_ascii_digit(data[i]):
-                i = i + 1
-    if i < n:
-        ch: c_int64 = data[i]
-        is_exp: bool = match ch:
-            'e': True
-            'E': True
-            _: False
-        if is_exp:
-            i = i + 1
-            if i >= n:
-                return err
-            sgn: c_int64 = data[i]
-            is_sgn: bool = match sgn:
-                '+': True
-                '-': True
-                _: False
-            if is_sgn:
-                i = i + 1
-                if i >= n:
-                    return err
-            if not is_ascii_digit(data[i]):
-                return err
-            while i < n and is_ascii_digit(data[i]):
-                i = i + 1
+        if not is_ascii_digit(data[i]):
+            return err
+        i = _scan_digits(data, i)
     return i
 
 
@@ -283,6 +276,19 @@ def _is_valid_escape(b: c_int64) -> bool:
         _: False
 
 
+def _validate_escape_len(data: List[c_int64], pos: int) -> int:
+    if pos + 1 >= len(data):
+        return 0
+    nxt: c_int64 = data[pos + 1]
+    if _is_valid_escape(nxt):
+        return 2
+    if not _is_u_byte(nxt):
+        return 0
+    if _parse_hex4(data, pos + 2) < 0:
+        return 0
+    return 6
+
+
 def validate_json_string(data: List[c_int64], start: int) -> int:
     """Validate an RFC 8259 JSON string starting at opening quote `start`.
 
@@ -290,40 +296,22 @@ def validate_json_string(data: List[c_int64], start: int) -> int:
     """
     err: int = 0
     n: int = len(data)
-    if start >= n:
-        return err
-    if data[start] != 34:
+    if start >= n or data[start] != 34:
         return err
     i: int = start + 1
     while i < n:
         b: c_int64 = data[i]
-        b_kind: int = match b:
-            '"': 1
-            '\\': 2
-            _: 0
-        match b_kind:
-            1:
-                return i + 1
-            2:
-                if i + 1 >= n:
-                    return err
-                nxt: c_int64 = data[i + 1]
-                if _is_valid_escape(nxt):
-                    i += 2
-                else:
-                    is_u_esc: bool = match nxt:
-                        'u': True
-                        _: False
-                    if not is_u_esc:
-                        return err
-                    cp: c_int64 = _parse_hex4(data, i + 2)
-                    if cp < 0:
-                        return err
-                    i += 6
-            _:
-                if b >= 0 and b < 32:
-                    return err
-                i = i + 1
+        if b == 34:
+            return i + 1
+        if b == 92:
+            esc_len: int = _validate_escape_len(data, i)
+            if esc_len == 0:
+                return err
+            i = i + esc_len
+            continue
+        if b >= 0 and b < 32:
+            return err
+        i = i + 1
     return err
 
 
@@ -361,11 +349,8 @@ def _match_false(data: List[c_int64], pos: int) -> bool:
 
 def _stack_push(xs: List[c_int64], val: c_int64) -> List[c_int64]:
     out: List[c_int64] = []
-    n: int = len(xs)
-    i: int = 0
-    while i < n:
-        out.append(xs[i])
-        i = i + 1
+    for x in xs:
+        out.append(x)
     out.append(val)
     return out
 
@@ -378,6 +363,53 @@ def _stack_drop_last(xs: List[c_int64]) -> List[c_int64]:
         out.append(xs[i])
         i = i + 1
     return out
+
+
+def _json_value_kind(b: c_int64) -> int:
+    return match b:
+        '{': 1
+        '[': 2
+        '"': 3
+        't': 4
+        'f': 5
+        'n': 6
+        '-': 7
+        _: 0
+
+
+def _after_value_state(stack: List[c_int64]) -> int:
+    if len(stack) == 0:
+        return 8
+    top_k: c_int64 = stack[len(stack) - 1]
+    return match top_k:
+        1: 5
+        _: 7
+
+
+def _scalar_value_end(data: List[c_int64], pos: int, b: c_int64, vkind: int) -> int:
+    if vkind == 3:
+        return validate_json_string(data, pos)
+    if vkind == 4:
+        if _match_literal4(data, pos, 116, 114, 117, 101):
+            return pos + 4
+        return 0
+    if vkind == 5:
+        if _match_false(data, pos):
+            return pos + 5
+        return 0
+    if vkind == 6:
+        if _match_literal4(data, pos, 110, 117, 108, 108):
+            return pos + 4
+        return 0
+    if vkind == 7 or is_ascii_digit(b):
+        return validate_json_number(data, pos)
+    return 0
+
+
+def _container_open_state(vkind: int) -> int:
+    return match vkind:
+        1: 1
+        _: 6
 
 
 def json_validate(data: List[c_int64]) -> bool:
@@ -403,118 +435,54 @@ def json_validate(data: List[c_int64]) -> bool:
         if pos >= n:
             return state == 8
         b: c_int64 = data[pos]
+        if state == 8:
+            return False
         do_pop: bool = False
-        push_val: c_int64 = 0
-        match state:
-            8:
+        if state == 1:
+            if b == 125:
+                do_pop = True
+            if b != 125:
+                if b != 34:
+                    return False
+                end_s: int = validate_json_string(data, pos)
+                if end_s == 0:
+                    return False
+                pos = end_s
+                state = 3
+                continue
+        if state == 2:
+            if b != 34:
                 return False
-            1:
-                match b:
-                    '}':
-                        do_pop = True
-                        pos = pos + 1
-                    '"':
-                        end_s: int = validate_json_string(data, pos)
-                        if end_s == 0:
-                            return False
-                        pos = end_s
-                        state = 3
-                    _:
-                        return False
-            2:
-                match b:
-                    '"':
-                        end_k: int = validate_json_string(data, pos)
-                        if end_k == 0:
-                            return False
-                        pos = end_k
-                        state = 3
-                    _:
-                        return False
-            3:
-                match b:
-                    ':':
-                        pos = pos + 1
-                        state = 4
-                    _:
-                        return False
-            5:
-                match b:
-                    ',':
-                        pos = pos + 1
-                        state = 2
-                    '}':
-                        do_pop = True
-                        pos = pos + 1
-                    _:
-                        return False
-            7:
-                match b:
-                    ',':
-                        pos = pos + 1
-                        state = 0
-                    ']':
-                        do_pop = True
-                        pos = pos + 1
-                    _:
-                        return False
-            _:
-                # Expecting a JSON value (state 0, 4, or 6)
-                if state == 6 and b == 93:
-                    do_pop = True
-                    pos = pos + 1
-                else:
-                    vkind: int = match b:
-                        '{': 1
-                        '[': 2
-                        '"': 3
-                        't': 4
-                        'f': 5
-                        'n': 6
-                        '-': 7
-                        _: 0
-                    match vkind:
-                        1:
-                            if len(stack) >= 512:
-                                return False
-                            push_val = 1
-                            pos = pos + 1
-                            state = 1
-                        2:
-                            if len(stack) >= 512:
-                                return False
-                            push_val = 2
-                            pos = pos + 1
-                            state = 6
-                        _:
-                            end_v: int = 0
-                            match vkind:
-                                3:
-                                    end_v = validate_json_string(data, pos)
-                                4:
-                                    if _match_literal4(data, pos, 116, 114, 117, 101):
-                                        end_v = pos + 4
-                                5:
-                                    if _match_false(data, pos):
-                                        end_v = pos + 5
-                                6:
-                                    if _match_literal4(data, pos, 110, 117, 108, 108):
-                                        end_v = pos + 4
-                                7:
-                                    end_v = validate_json_number(data, pos)
-                                _:
-                                    if is_ascii_digit(b):
-                                        end_v = validate_json_number(data, pos)
-                            if end_v == 0:
-                                return False
-                            pos = end_v
-                            if len(stack) == 0:
-                                state = 8
-                            else:
-                                top_k: c_int64 = stack[len(stack) - 1]
-                                state = match top_k:
-                                    1: 5
-                                    _: 7
+            end_k: int = validate_json_string(data, pos)
+            if end_k == 0:
+                return False
+            pos = end_k
+            state = 3
+            continue
+        if state == 3:
+            if b != 58:
+                return False
+            pos = pos + 1
+            state = 4
+            continue
+        if state == 5:
+            if b == 44:
+                pos = pos + 1
+                state = 2
+                continue
+            if b != 125:
+                return False
+            do_pop = True
+        if state == 7:
+            if b == 44:
+                pos = pos + 1
+                state = 0
+                continue
+            if b != 93:
+                return False
+            do_pop = True
+        if state == 6 and b == 93:
+            do_pop = True
         if do_pop:
             next_stack: List[c_int64] = []
             slen: int = len(stack)
@@ -525,13 +493,30 @@ def json_validate(data: List[c_int64]) -> bool:
             stack = next_stack
             if len(stack) == 0:
                 state = 8
-            else:
+            if len(stack) > 0:
                 pop_top: c_int64 = stack[len(stack) - 1]
                 state = match pop_top:
                     1: 5
                     _: 7
-        if push_val != 0:
-            stack.append(push_val)
+            pos = pos + 1
+            continue
+        # Expecting a JSON value (state 0, 4, or 6)
+        vkind: int = _json_value_kind(b)
+        if vkind == 1 or vkind == 2:
+            if len(stack) >= 512:
+                return False
+            push_k: c_int64 = match vkind:
+                1: 1
+                _: 2
+            stack.append(push_k)
+            pos = pos + 1
+            state = _container_open_state(vkind)
+            continue
+        end_v: int = _scalar_value_end(data, pos, b, vkind)
+        if end_v == 0:
+            return False
+        pos = end_v
+        state = _after_value_state(stack)
     return state == 8
 
 

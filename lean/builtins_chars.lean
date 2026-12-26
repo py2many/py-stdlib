@@ -20,101 +20,97 @@ def chr_utf8_len (c : UnicodeScalar) : Nat :=
     (do
       if h1 : c.val ≤ 127 then
         return 1
-      else
-        if h2 : c.val ≤ 2047 then
-          return 2
-        else
-          if h3 : c.val ≤ 65535 then
-            return 3
-          else
-            return 4)
+      if h2 : c.val ≤ 2047 then
+        return 2
+      if h3 : c.val ≤ 65535 then
+        return 3
+      return 4)
+
+def _utf8_tier (c : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : c ≤ 127 then
+        return 1
+      if h2 : c ≤ 2047 then
+        return 2
+      if h3 : c ≤ 65535 then
+        return 3
+      return 4)
 
 def utf8_encode_scalar (c : Int64) : List Int64 :=
   Id.run
     (do
-      let mut out : List Int64 := []
-      let mut tier : Nat := 4
-      if h1 : c ≤ 127 then
-        tier := 1
+      let __match_subj_1 := (_utf8_tier c)
+      if h1 : __match_subj_1 == 1 then
+        return [c]
       else
-        if h2 : c ≤ 2047 then
-          tier := 2
+        if h2 : __match_subj_1 == 2 then
+          return [(192 + (c / 64)), (128 + (c % 64))]
         else
-          if h3 : c ≤ 65535 then
-            tier := 3
-      if h4 : tier == 1 then
-        out := out ++ [c]
-      else
-        if h5 : tier == 2 then
-          out := out ++ [(192 + (c / 64))]
-          out := out ++ [(128 + (c % 64))]
-        else
-          if h6 : tier == 3 then
-            out := out ++ [(224 + (c / 4096))]
-            out := out ++ [(128 + ((c / 64) % 64))]
-            out := out ++ [(128 + (c % 64))]
+          if h3 : __match_subj_1 == 3 then
+            return [(224 + (c / 4096)), (128 + ((c / 64) % 64)), (128 + (c % 64))]
           else
-            out := out ++ [(240 + (c / 262144))]
-            out := out ++ [(128 + ((c / 4096) % 64))]
-            out := out ++ [(128 + ((c / 64) % 64))]
-            out := out ++ [(128 + (c % 64))]
-      return out)
+            return [(240 + (c / 262144)), (128 + ((c / 4096) % 64)), (128 + ((c / 64) % 64)), (128 + (c % 64))])
+
+def _is_cont (b : Int64) : Bool :=
+  (b ≥ 128 && b ≤ 191)
+
+def _utf8_dec1 (a0 : Int64) : Int64 :=
+  (if (a0 ≥ 0 && a0 ≤ 127) then a0 else (0 - 1))
+
+def _utf8_dec2 (b0 : Int64) (b1 : Int64) : Int64 :=
+  Id.run
+    (do
+      let err : Int64 := (0 - 1)
+      if h1 : (b0 ≥ 194 && b0 ≤ 223 && (_is_cont b1)) then
+        let cp : Int64 := (((b0 - 192) * 64) + (b1 - 128))
+        return cp
+      return err)
+
+def _utf8_dec3 (c0 : Int64) (c1 : Int64) (c2 : Int64) : Int64 :=
+  Id.run
+    (do
+      let err : Int64 := (0 - 1)
+      if h1 : !((c0 ≥ 224 && c0 ≤ 239 && (_is_cont c1) && (_is_cont c2))) then
+        return err
+      let cp : Int64 := ((((c0 - 224) * 4096) + ((c1 - 128) * 64)) + (c2 - 128))
+      if h2 : cp < 2048 then
+        return err
+      if h3 : (cp ≥ 55296 && cp ≤ 57343) then
+        return err
+      return cp)
+
+def _utf8_dec4 (d0 : Int64) (d1 : Int64) (d2 : Int64) (d3 : Int64) : Int64 :=
+  Id.run
+    (do
+      let err : Int64 := (0 - 1)
+      if h1 : !((d0 ≥ 240 && d0 ≤ 244 && (_is_cont d1) && (_is_cont d2) && (_is_cont d3))) then
+        return err
+      let cp : Int64 := (((((d0 - 240) * 262144) + ((d1 - 128) * 4096)) + ((d2 - 128) * 64)) + (d3 - 128))
+      if h2 : (cp ≥ 65536 && cp ≤ 1114111) then
+        return cp
+      return err)
 
 def utf8_to_ord (bs : List Int64) : Int64 :=
   Id.run
     (do
-      let err : Int64 := (0 - 1)
-      let n : Nat := (bs).length
-      if h1 : n == 1 then
-        let a0 : Int64 := bs[0]!
-        if h2 : (a0 ≥ 0 && a0 ≤ 127) then
-          return a0
-        return err
+      let __match_subj_2 := (bs).length
+      if h1 : __match_subj_2 == 1 then
+        return (_utf8_dec1 bs[0]!)
       else
-        if h3 : n == 2 then
-          let b0 : Int64 := bs[0]!
-          let b1 : Int64 := bs[1]!
-          if h4 : (b0 ≥ 194 && b0 ≤ 223 && b1 ≥ 128 && b1 ≤ 191) then
-            let cp2 : Int64 := (((b0 - 192) * 64) + (b1 - 128))
-            return cp2
-          return err
+        if h2 : __match_subj_2 == 2 then
+          return (_utf8_dec2 bs[0]! bs[1]!)
         else
-          if h5 : n == 3 then
-            let c0 : Int64 := bs[0]!
-            let c1 : Int64 := bs[1]!
-            let c2 : Int64 := bs[2]!
-            if h6 : (c0 ≥ 224 && c0 ≤ 239 && c1 ≥ 128 && c1 ≤ 191 && c2 ≥ 128 && c2 ≤ 191) then
-              let cp3 : Int64 := ((((c0 - 224) * 4096) + ((c1 - 128) * 64)) + (c2 - 128))
-              if h7 : (cp3 ≥ 2048 && (cp3 < 55296 || cp3 > 57343)) then
-                return cp3
-            return err
+          if h3 : __match_subj_2 == 3 then
+            return (_utf8_dec3 bs[0]! bs[1]! bs[2]!)
           else
-            if h8 : n == 4 then
-              let d0 : Int64 := bs[0]!
-              let d1 : Int64 := bs[1]!
-              let d2 : Int64 := bs[2]!
-              let d3 : Int64 := bs[3]!
-              if h9 :
-                  (d0 ≥ 240 && d0 ≤ 244 && d1 ≥ 128 && d1 ≤ 191 && d2 ≥ 128 && d2 ≤ 191 && d3 ≥ 128 && d3 ≤ 191) then
-                let cp4 : Int64 := (((((d0 - 240) * 262144) + ((d1 - 128) * 4096)) + ((d2 - 128) * 64)) + (d3 - 128))
-                if h10 : (cp4 ≥ 65536 && cp4 ≤ 1114111) then
-                  return cp4
-              return err
+            if h4 : __match_subj_2 == 4 then
+              return (_utf8_dec4 bs[0]! bs[1]! bs[2]! bs[3]!)
             else
-              return err)
+              return (0 - 1))
 
 def hex_digit_lower (d : Int64) : Int64 :=
-  Id.run
-    (do
-      let ten : Int64 := 10
-      let forty8 : Int64 := 48
-      let eighty7 : Int64 := 87
-      if h1 : d < ten then
-        let r1 : Int64 := (forty8 + d)
-        return r1
-      else
-        let r2 : Int64 := (eighty7 + d)
-        return r2)
+  (if d < 10 then (48 + d) else (87 + d))
 
 def int_to_base_bytes (n : Int64) (radix : Int64) : List Int64 :=
   Id.run
@@ -157,38 +153,50 @@ def hex_padded_digits (val : Int64) (width : Nat) : List Int64 :=
         res := res ++ [(hex_digit_lower d)]
       return res)
 
+def _hex_tier (c : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : (c ≥ 0 && c ≤ 255) then
+        return 1
+      if h2 : (c ≥ 256 && c ≤ 65535) then
+        return 2
+      return 3)
+
+def _hex_escape (c : Int64) : List Int64 :=
+  Id.run
+    (do
+      let tier : Nat := (_hex_tier c)
+      let esc_ch : Int64 := (if tier == 1 then 120 else (if tier == 2 then 117 else 85))
+      let width : Nat := (if tier == 1 then 2 else (if tier == 2 then 4 else 8))
+      let mut out : List Int64 := [92, esc_ch]
+      for d in (hex_padded_digits c width) do
+        out := out ++ [d]
+      return out)
+
+def ascii_escape_codepoint (c : Int64) : List Int64 :=
+  Id.run
+    (do
+      if h1 : c == 92 then
+        return [92, 92]
+      else
+        if h2 : c == 9 then
+          return [92, 116]
+        else
+          if h3 : c == 10 then
+            return [92, 110]
+          else
+            if h4 : c == 13 then
+              return [92, 114]
+            else
+              return (if (c ≥ 32 && c ≤ 126) then [c] else (_hex_escape c)))
+
 def ascii_escape_codepoints (cps : List Int64) : List Int64 :=
   Id.run
     (do
       let mut out : List Int64 := []
-      let mut i : Nat := 0
-      while i < (cps).length do
-        let c : Int64 := cps[i]!
-        let esc : Int64 :=
-          (if c == 92 then 92 else (if c == 9 then 116 else (if c == 10 then 110 else (if c == 13 then 114 else 0))))
-        if h1 : esc != 0 then
-          out := out ++ [92]
-          out := out ++ [esc]
-        else
-          if h2 : (c ≥ 32 && c ≤ 126) then
-            out := out ++ [c]
-          else
-            let mut hex_tier : Nat := 3
-            if h3 : (c ≥ 0 && c ≤ 255) then
-              hex_tier := 1
-            else
-              if h4 : (c ≥ 256 && c ≤ 65535) then
-                hex_tier := 2
-            let esc_ch : Int64 := (if hex_tier == 1 then 120 else (if hex_tier == 2 then 117 else 85))
-            let width : Nat := (if hex_tier == 1 then 2 else (if hex_tier == 2 then 4 else 8))
-            out := out ++ [92]
-            out := out ++ [esc_ch]
-            let hx : List Int64 := (hex_padded_digits c width)
-            let mut j : Nat := 0
-            while j < (hx).length do
-              out := out ++ [hx[j]!]
-              j := (j + 1)
-        i := (i + 1)
+      for c in cps do
+        for b in (ascii_escape_codepoint c) do
+          out := out ++ [b]
       return out)
 
 theorem unicode_bounds_check :

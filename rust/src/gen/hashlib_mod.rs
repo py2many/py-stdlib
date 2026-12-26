@@ -171,28 +171,46 @@ pub fn sha256_k() -> Vec<u64> {
     ];
 }
 
+pub fn _word32_to_bytes(word: u64) -> Vec<u64> {
+    let w: u64 = mask32(word);
+    return vec![
+        mask_byte((w >> (24 as u64))),
+        mask_byte((w >> (16 as u64))),
+        mask_byte((w >> (8 as u64))),
+        mask_byte(w),
+    ];
+}
+
+pub fn _bytes_eq(a: &Vec<u64>, b: &Vec<u64>) -> bool {
+    if a.len() as i32 != b.len() as i32 {
+        return false;
+    }
+    for i in (0..a.len() as i32) {
+        if a[i as usize] != b[i as usize] {
+            return false;
+        }
+    }
+    return true;
+}
+
 pub fn sha256_schedule(block_bytes: &Vec<u64>) -> Vec<u64> {
     let mut w: Vec<u64> = vec![];
-    let mut i: i32 = 0;
-    while i < 16 {
-        let b0: u64 = mask_byte(block_bytes[(i * 4) as usize]);
-        let b1: u64 = mask_byte(block_bytes[((i * 4) + 1) as usize]);
-        let b2: u64 = mask_byte(block_bytes[((i * 4) + 2) as usize]);
-        let b3: u64 = mask_byte(block_bytes[((i * 4) + 3) as usize]);
+    for i in (0..16) {
+        let b0: u64 = mask_byte(block_bytes[((i as i32) * 4) as usize]);
+        let b1: u64 = mask_byte(block_bytes[(((i as i32) * 4) + 1) as usize]);
+        let b2: u64 = mask_byte(block_bytes[(((i as i32) * 4) + 2) as usize]);
+        let b3: u64 = mask_byte(block_bytes[(((i as i32) * 4) + 3) as usize]);
         let val: u64 = ((((b0 << (24 as u64)) | (b1 << (16 as u64))) | (b2 << (8 as u64))) | b3);
         w.push(val);
-        i += 1;
     }
-    let mut j: i32 = 16;
-    while j < 64 {
-        let s0: u64 = small_sigma0(w[(j - 15) as usize]);
-        let s1: u64 = small_sigma1(w[(j - 2) as usize]);
+    for j in (16..64) {
+        let s0: u64 = small_sigma0(w[((j as i32) - 15) as usize]);
+        let s1: u64 = small_sigma1(w[((j as i32) - 2) as usize]);
         let next_w: u64 = add32(
-            add32(w[(j - 16) as usize], s0),
-            add32(w[(j - 7) as usize], s1),
+            add32(w[((j as i32) - 16) as usize], s0),
+            add32(w[((j as i32) - 7) as usize], s1),
         );
         w.push(next_w);
-        j += 1;
     }
     return w;
 }
@@ -208,8 +226,7 @@ pub fn sha256_compress(state: &Vec<u64>, block_bytes: &Vec<u64>) -> Vec<u64> {
     let mut f: u64 = state[5 as usize];
     let mut g: u64 = state[6 as usize];
     let mut h: u64 = state[7 as usize];
-    let mut i: i32 = 0;
-    while i < 64 {
+    for i in (0..64) {
         let ki: u64 = mask32(k[i as usize]);
         let wi: u64 = mask32(w[i as usize]);
         let t1: u64 = add32(add32(add32(h, big_sigma1(e)), ch(e, f, g)), add32(ki, wi));
@@ -222,7 +239,6 @@ pub fn sha256_compress(state: &Vec<u64>, block_bytes: &Vec<u64>) -> Vec<u64> {
         c = b;
         b = a;
         a = add32(t1, t2);
-        i += 1;
     }
     return vec![
         add32(state[0 as usize], a),
@@ -238,14 +254,11 @@ pub fn sha256_compress(state: &Vec<u64>, block_bytes: &Vec<u64>) -> Vec<u64> {
 
 pub fn sha256_pad(msg: &Vec<u64>) -> Vec<u64> {
     let mut out: Vec<u64> = vec![];
-    let mut i: i32 = 0;
-    let n: i32 = msg.len() as i32;
     let mut mlen: u64 = 0;
     let one: u64 = word32(0, 1);
-    while i < n {
-        out.push(mask_byte(msg[i as usize]));
+    for b in msg {
+        out.push(mask_byte(*b));
         mlen += one;
-        i += 1;
     }
     out.push(128);
     while ((out.len() as i32 as i32) % 64) != 56 {
@@ -253,27 +266,21 @@ pub fn sha256_pad(msg: &Vec<u64>) -> Vec<u64> {
     }
     let bit_len_lo: u64 = mask32((mlen * (8 as u64)));
     let bit_len_hi: u64 = mask32((mlen >> (29 as u64)));
-    out.push(mask_byte((bit_len_hi >> (24 as u64))));
-    out.push(mask_byte((bit_len_hi >> (16 as u64))));
-    out.push(mask_byte((bit_len_hi >> (8 as u64))));
-    out.push(mask_byte(bit_len_hi));
-    out.push(mask_byte((bit_len_lo >> (24 as u64))));
-    out.push(mask_byte((bit_len_lo >> (16 as u64))));
-    out.push(mask_byte((bit_len_lo >> (8 as u64))));
-    out.push(mask_byte(bit_len_lo));
+    for b in _word32_to_bytes(bit_len_hi) {
+        out.push(b);
+    }
+    for b in _word32_to_bytes(bit_len_lo) {
+        out.push(b);
+    }
     return out;
 }
 
 pub fn sha256_state_to_bytes(state: &Vec<u64>) -> Vec<u64> {
     let mut out: Vec<u64> = vec![];
-    let mut i: i32 = 0;
-    while i < 8 {
-        let word: u64 = mask32(state[i as usize]);
-        out.push(mask_byte((word >> (24 as u64))));
-        out.push(mask_byte((word >> (16 as u64))));
-        out.push(mask_byte((word >> (8 as u64))));
-        out.push(mask_byte(word));
-        i += 1;
+    for i in (0..8) {
+        for b in _word32_to_bytes(state[i as usize]) {
+            out.push(b);
+        }
     }
     return out;
 }
@@ -281,15 +288,12 @@ pub fn sha256_state_to_bytes(state: &Vec<u64>) -> Vec<u64> {
 pub fn sha256_digest_bytes(msg: &Vec<u64>) -> Vec<u64> {
     let padded: Vec<u64> = sha256_pad(msg);
     let mut state: Vec<u64> = sha256_init();
-    let mut offset: i32 = 0;
     let total: i32 = padded.len() as i32;
+    let mut offset: i32 = 0;
     while offset < total {
-        let mut block: Vec<u64> = vec![];
-        let mut j: i32 = 0;
-        while j < 64 {
-            block.push(padded[(offset + j) as usize]);
-            j += 1;
-        }
+        let block: Vec<u64> = (0..64)
+            .map(|j| padded[(offset + (j as i32)) as usize])
+            .collect::<Vec<_>>();
         state = sha256_compress(&state, &block);
         offset += 64;
     }
@@ -314,17 +318,7 @@ pub fn check_sha256_empty_nist() -> bool {
         227, 176, 196, 66, 152, 252, 28, 20, 154, 251, 244, 200, 153, 111, 185, 36, 39, 174, 65,
         228, 100, 155, 147, 76, 164, 149, 153, 27, 120, 82, 184, 85,
     ];
-    if (d.len() as i32 as i32) != 32 {
-        return false;
-    }
-    let mut i: i32 = 0;
-    while i < 32 {
-        if d[i as usize] != expected[i as usize] {
-            return false;
-        }
-        i += 1;
-    }
-    return true;
+    return _bytes_eq(&d, &expected);
 }
 
 pub fn check_sha256_abc_nist() -> bool {
@@ -333,17 +327,7 @@ pub fn check_sha256_abc_nist() -> bool {
         186, 120, 22, 191, 143, 1, 207, 234, 65, 65, 64, 222, 93, 174, 34, 35, 176, 3, 97, 163,
         150, 23, 122, 156, 180, 16, 255, 97, 242, 0, 21, 173,
     ];
-    if (d.len() as i32 as i32) != 32 {
-        return false;
-    }
-    let mut i: i32 = 0;
-    while i < 32 {
-        if d[i as usize] != expected[i as usize] {
-            return false;
-        }
-        i += 1;
-    }
-    return true;
+    return _bytes_eq(&d, &expected);
 }
 
 pub fn lemma_rotr_identity() -> bool {

@@ -41,13 +41,10 @@ pub fn csv_is_ws(b: i64) -> bool {
 }
 
 pub fn _contains_code(xs: &Vec<i64>, target: i64) -> bool {
-    let n: i32 = xs.len() as i32;
-    let mut i: i32 = 0;
-    while i < n {
-        if xs[i as usize] == target {
+    for x in xs {
+        if *x == target {
             return true;
         }
-        i += 1;
     }
     return false;
 }
@@ -58,20 +55,16 @@ pub fn csv_needs_quote(
     quote: i64,
     lineterminator_bytes: &Vec<i64>,
 ) -> bool {
-    let n: i32 = field_bytes.len() as i32;
-    let mut i: i32 = 0;
-    while i < n {
-        let c: i64 = field_bytes[i as usize];
-        if c == delim {
+    for c in field_bytes {
+        if *c == delim {
             return true;
         }
-        if quote >= 0 && c == quote {
+        if quote >= 0 && *c == quote {
             return true;
         }
-        if _contains_code(lineterminator_bytes, c) {
+        if _contains_code(lineterminator_bytes, *c) {
             return true;
         }
-        i += 1;
     }
     return false;
 }
@@ -79,38 +72,173 @@ pub fn csv_needs_quote(
 pub fn _list_len_i64(xs: &Vec<i64>) -> i64 {
     let mut total: i64 = 0;
     let one: i64 = 1;
-    let mut i: i32 = 0;
-    let n: i32 = xs.len() as i32;
-    while i < n {
+    for _x in xs {
         total += one;
-        i += 1;
     }
     return total;
 }
 
 pub fn _flush_field(out: &Vec<i64>, field: &Vec<i64>, flen: i64) -> Vec<i64> {
     let mut res: Vec<i64> = vec![];
-    let mut i: i32 = 0;
-    let olen: i32 = out.len() as i32;
-    while i < olen {
-        res.push(out[i as usize]);
-        i += 1;
+    for x in out {
+        res.push(*x);
     }
     res.push(flen);
-    let mut j: i32 = 0;
-    let n: i32 = field.len() as i32;
-    while j < n {
-        res.push(field[j as usize]);
-        j += 1;
+    for y in field {
+        res.push(*y);
     }
     return res;
 }
 
 pub fn _err_result(code: i64, detail: i64) -> Vec<i64> {
-    let mut res: Vec<i64> = vec![];
-    res.push(code);
-    res.push(detail);
-    return res;
+    return vec![code, detail];
+}
+
+pub fn _quote_enabled(quoting: i64) -> bool {
+    return match quoting {
+        3 => false,
+        _ => true,
+    };
+}
+
+pub fn _esc_without_quote(quoting: i64, has_quote: bool) -> bool {
+    return match quoting {
+        3 => true,
+        _ => !(has_quote),
+    };
+}
+
+pub fn _end_error_code(state: i32) -> i64 {
+    return match state {
+        2 => 4,
+        4 => 5,
+        _ => 0,
+    };
+}
+
+pub fn _csv_start_action(
+    ch: i64,
+    delim: i64,
+    quote: i64,
+    escape: i64,
+    has_quote: bool,
+    has_escape: bool,
+    quote_enabled: bool,
+    skipinitialspace: bool,
+) -> i32 {
+    if skipinitialspace && csv_is_ws(ch) {
+        return 5;
+    }
+    if has_quote && quote_enabled && ch == quote {
+        return 2;
+    }
+    if has_escape && ch == escape {
+        return 3;
+    }
+    if ch == delim {
+        return 4;
+    }
+    return 1;
+}
+
+pub fn _csv_in_field_action(
+    ch: i64,
+    delim: i64,
+    escape: i64,
+    has_escape: bool,
+    esc_without_quote: bool,
+) -> i32 {
+    if has_escape && ch == escape && esc_without_quote {
+        return 3;
+    }
+    if ch == delim {
+        return 4;
+    }
+    return 0;
+}
+
+pub fn _csv_quoted_action(
+    ch: i64,
+    is_dq: bool,
+    quote: i64,
+    escape: i64,
+    has_quote: bool,
+    has_escape: bool,
+) -> i32 {
+    if has_escape && ch == escape {
+        return 3;
+    }
+    if is_dq {
+        return 6;
+    }
+    if has_quote && ch == quote {
+        return 7;
+    }
+    return 0;
+}
+
+pub fn _csv_after_quote_action(ch: i64, delim: i64, strict: bool) -> i32 {
+    if ch == delim {
+        return 4;
+    }
+    if csv_is_ws(ch) {
+        return 5;
+    }
+    if strict {
+        return 8;
+    }
+    return 9;
+}
+
+pub fn _csv_step_action(
+    state: i32,
+    ch: i64,
+    is_dq: bool,
+    delim: i64,
+    quote: i64,
+    escape: i64,
+    has_quote: bool,
+    has_escape: bool,
+    quote_enabled: bool,
+    esc_without_quote: bool,
+    skipinitialspace: bool,
+    strict: bool,
+) -> i32 {
+    return match state {
+        0 => _csv_start_action(
+            ch,
+            delim,
+            quote,
+            escape,
+            has_quote,
+            has_escape,
+            quote_enabled,
+            skipinitialspace,
+        ),
+        1 => _csv_in_field_action(ch, delim, escape, has_escape, esc_without_quote),
+        2 => _csv_quoted_action(ch, is_dq, quote, escape, has_quote, has_escape),
+        3 => _csv_after_quote_action(ch, delim, strict),
+        _ => 10,
+    };
+}
+
+pub fn _is_doublequote_at(
+    line_bytes: &Vec<i64>,
+    idx: i32,
+    quote: i64,
+    has_quote: bool,
+    doublequote: bool,
+) -> bool {
+    if !(has_quote) || !(doublequote) {
+        return false;
+    }
+    if line_bytes[idx as usize] != quote {
+        return false;
+    }
+    if (idx + 1) >= (line_bytes.len() as i32 as i32) {
+        return false;
+    }
+    return line_bytes[(idx + 1) as usize] == quote;
 }
 
 pub fn csv_parse_row(
@@ -127,14 +255,8 @@ pub fn csv_parse_row(
     let none_val: i64 = (0 - 1);
     let has_quote: bool = quote != none_val;
     let has_escape: bool = escape != none_val;
-    let quote_enabled: bool = match quoting {
-        3 => false,
-        _ => true,
-    };
-    let esc_without_quote: bool = match quoting {
-        3 => true,
-        _ => !(has_quote),
-    };
+    let quote_enabled: bool = _quote_enabled(quoting);
+    let esc_without_quote: bool = _esc_without_quote(quoting, has_quote);
     let len_row: i32 = line_bytes.len() as i32;
     let row_len_i64: i64 = _list_len_i64(line_bytes);
     if row_len_i64 > field_limit {
@@ -147,124 +269,71 @@ pub fn csv_parse_row(
     let mut cur_start: i32 = 0;
     let mut cur_len: i64 = 0;
     let mut idx: i32 = 0;
-    let mut fj: i32 = 0;
     while idx < len_row {
         let ch: i64 = line_bytes[idx as usize];
-        let mut do_flush: bool = false;
-        let mut step: i32 = 1;
         if state == 0 {
             cur_start = cur.len() as i32;
             cur_len = 0;
-            if skipinitialspace && csv_is_ws(ch) {
-                idx += 1;
-                continue;
-            }
-            if has_quote && ch == quote {
-                if quoting == (3 as i64) {
-                    if has_escape && ch == escape {
-                        prev_state = 1;
-                        state = 4;
-                    } else {
-                        if ch == delim {
-                            do_flush = true;
-                        } else {
-                            cur.push(ch);
-                            cur_len += 1;
-                            state = 1;
-                            prev_state = 1;
-                        }
-                    }
-                } else {
-                    if quote_enabled {
-                        state = 2;
-                        prev_state = 2;
-                    }
-                }
-            } else {
-                if has_escape && ch == escape {
-                    prev_state = 1;
-                    state = 4;
-                } else {
-                    if ch == delim {
-                        do_flush = true;
-                    } else {
-                        cur.push(ch);
-                        cur_len += 1;
-                        state = 1;
-                        prev_state = 1;
-                    }
-                }
-            }
-        } else {
-            if state == 1 {
-                let mut is_esc_in_field: bool = false;
-                if has_escape && ch == escape {
-                    is_esc_in_field = esc_without_quote;
-                }
-                if is_esc_in_field {
-                    prev_state = 1;
-                    state = 4;
-                } else {
-                    if ch == delim {
-                        do_flush = true;
-                    } else {
-                        cur.push(ch);
-                        cur_len += 1;
-                    }
-                }
-            } else {
-                if state == 2 {
-                    if has_escape && ch == escape {
-                        prev_state = 2;
-                        state = 4;
-                    } else {
-                        let mut is_dq: bool = false;
-                        if has_quote && ch == quote {
-                            if doublequote && (idx + 1) < len_row {
-                                if line_bytes[(idx + 1) as usize] == quote {
-                                    is_dq = true;
-                                }
-                            }
-                        }
-                        if is_dq {
-                            cur.push(quote);
-                            cur_len += 1;
-                            step = 2;
-                        } else {
-                            if has_quote && ch == quote {
-                                state = 3;
-                            } else {
-                                cur.push(ch);
-                                cur_len += 1;
-                            }
-                        }
-                    }
-                } else {
-                    if state == 3 {
-                        if ch == delim {
-                            do_flush = true;
-                        } else {
-                            if csv_is_ws(ch) {
-                                step = 1;
-                            } else {
-                                if strict {
-                                    return _err_result(2, quote);
-                                }
-                                return _err_result(3, ch);
-                            }
-                        }
-                    } else {
-                        cur.push(ch);
-                        cur_len += 1;
-                        state = prev_state;
-                    }
-                }
-            }
         }
-        if do_flush {
+        let is_dq: bool = _is_doublequote_at(line_bytes, idx, quote, has_quote, doublequote);
+        let action: i32 = _csv_step_action(
+            state,
+            ch,
+            is_dq,
+            delim,
+            quote,
+            escape,
+            has_quote,
+            has_escape,
+            quote_enabled,
+            esc_without_quote,
+            skipinitialspace,
+            strict,
+        );
+        if action == 8 {
+            return _err_result(2, quote);
+        }
+        if action == 9 {
+            return _err_result(3, ch);
+        }
+        if action == 5 {
+            idx += 1;
+            continue;
+        }
+        if action == 0 {
+            cur.push(ch);
+            cur_len += 1;
+        }
+        if action == 1 {
+            cur.push(ch);
+            cur_len += 1;
+            state = 1;
+            prev_state = 1;
+        }
+        if action == 2 {
+            state = 2;
+            prev_state = 2;
+        }
+        if action == 3 {
+            prev_state = state;
+            state = 4;
+        }
+        if action == 6 {
+            cur.push(quote);
+            cur_len += 1;
+        }
+        if action == 7 {
+            state = 3;
+        }
+        if action == 10 {
+            cur.push(ch);
+            cur_len += 1;
+            state = prev_state;
+        }
+        if action == 4 {
             out.push(cur_len);
-            fj = cur_start;
-            while fj < cur.len() as i32 {
+            let mut fj: i32 = cur_start;
+            while fj < (cur.len() as i32 as i32) {
                 let f_elem: i64 = cur[fj as usize];
                 out.push(f_elem);
                 fj += 1;
@@ -279,39 +348,32 @@ pub fn csv_parse_row(
         if cur_len > field_limit {
             return _err_result(1, field_limit);
         }
+        let step: i32 = match action {
+            6 => 2,
+            _ => 1,
+        };
         idx += step;
     }
-    let end_err: i64 = match state {
-        2 => 4,
-        4 => 5,
-        _ => 0,
-    };
+    let end_err: i64 = _end_error_code(state);
+    if end_err == (5 as i64) {
+        return _err_result(5, 0);
+    }
     if end_err == (4 as i64) {
         if strict {
             return _err_result(4, 0);
         }
-        let mut ends_with_esc: bool = false;
-        if has_escape && len_row > 0 {
-            if line_bytes[(len_row - 1) as usize] == escape {
-                ends_with_esc = true;
-            }
-        }
+        let ends_with_esc: bool =
+            has_escape && len_row > 0 && line_bytes[(len_row - 1) as usize] == escape;
         if !(ends_with_esc) {
             return _err_result(4, 0);
         }
-    } else {
-        if end_err == (5 as i64) {
-            return _err_result(5, 0);
-        } else {
-            /* pass */
-        }
     }
     out.push(cur_len);
-    fj = cur_start;
-    while fj < (cur.len() as i32 as i32) {
-        let tail_elem: i64 = cur[fj as usize];
+    let mut tj: i32 = cur_start;
+    while tj < (cur.len() as i32 as i32) {
+        let tail_elem: i64 = cur[tj as usize];
         out.push(tail_elem);
-        fj += 1;
+        tj += 1;
     }
     if cur_len > field_limit {
         return _err_result(1, field_limit);
@@ -401,13 +463,7 @@ pub fn check_unclosed_quote_and_field_limit() -> bool {
         true,
         1024,
     );
-    if (r1.len() as i32 as i32) == 0 {
-        return false;
-    }
-    if (r2.len() as i32 as i32) == 0 {
-        return false;
-    }
-    if (r3.len() as i32 as i32) == 0 {
+    if r1.len() as i32 == 0 || r2.len() as i32 == 0 || r3.len() as i32 == 0 {
         return false;
     }
     return r1[0 as usize] == 4 && r2[0 as usize] == 1 && r3[0 as usize] == 2;

@@ -10,24 +10,18 @@ def chain_i64 (a : List Nat) (b : List Nat) : List Nat :=
   Id.run
     (do
       let mut out : List Nat := []
-      let mut i : Nat := 0
-      while i < (a).length do
-        out := out ++ [a[i]!]
-        i := (i + 1)
-      let mut j : Nat := 0
-      while j < (b).length do
-        out := out ++ [b[j]!]
-        j := (j + 1)
+      for x in a do
+        out := out ++ [x]
+      for y in b do
+        out := out ++ [y]
       return out)
 
 def islice_len (n : Nat) (start : Nat) (stop : Nat) (step : Nat) (pre : step > 0 ∧ n ≥ 0 ∧ start ≥ 0 ∧ stop ≥ 0) :
     { r : Nat // (r ≥ 0) } :=
   Id.run
     (do
-      let mut end_ : Nat := stop
-      if h1 : end_ > n then
-        end_ := n
-      if h2 : start ≥ end_ then
+      let end_ : Nat := (if stop ≤ n then stop else n)
+      if h1 : start ≥ end_ then
         let ret : { r : Nat // (r ≥ 0) } :=
           (⟨0, by
             (try simp_all) <;>
@@ -52,9 +46,7 @@ def islice_i64 (items : List Nat) (start : Nat) (stop : Nat) (step : Nat) : List
       let mut out : List Nat := []
       if h1 : step ≤ 0 then
         return out
-      let mut end_ : Nat := stop
-      if h2 : end_ > (items).length then
-        end_ := (items).length
+      let end_ : Nat := (if stop ≤ (items).length then stop else (items).length)
       let mut idx : Nat := start
       while idx < end_ do
         out := out ++ [items[idx]!]
@@ -67,11 +59,8 @@ def product_count (sizes : List Nat) : Nat :=
       if h1 : (sizes).length == 0 then
         return 1
       let mut total : Nat := 1
-      let mut i : Nat := 0
-      while i < (sizes).length do
-        let sz : Nat := sizes[i]!
+      for sz in sizes do
         total := (total * sz)
-        i := (i + 1)
       return total)
 
 def product_coords_i64 (sizes : List Nat) (idx : Nat) : List Nat :=
@@ -90,12 +79,7 @@ def product_coords_i64 (sizes : List Nat) (idx : Nat) : List Nat :=
         else
           rem := (rem / sz)
         rev := rev ++ [digit]
-      let mut out : List Nat := []
-      let mut j : Nat := (rev).length
-      while j > 0 do
-        j := (j - 1)
-        out := out ++ [rev[j]!]
-      return out)
+      return ((List.range (rev).length)).map (fun j => rev[(((rev).length - 1) - j)]!))
 
 def permutations_count (n : Nat) (r : Nat) : Nat :=
   Id.run
@@ -103,10 +87,8 @@ def permutations_count (n : Nat) (r : Nat) : Nat :=
       if h1 : r > n then
         return 0
       let mut total : Nat := 1
-      let mut i : Nat := 0
-      while i < r do
+      for i in (List.range r) do
         total := (total * (n - i))
-        i := (i + 1)
       return total)
 
 def combinations_count (n : Nat) (r : Nat) : Nat :=
@@ -118,35 +100,21 @@ def combinations_count (n : Nat) (r : Nat) : Nat :=
         return 1
       let mut num : Nat := 1
       let mut den : Nat := 1
-      let mut i : Nat := 0
-      while i < r do
+      for i in (List.range r) do
         num := (num * (n - i))
         den := (den * (i + 1))
-        i := (i + 1)
       return (num / den))
 
 def list_has_i64 (items : List Nat) (target : Nat) : Bool :=
   Id.run
     (do
-      let mut i : Nat := 0
-      while i < (items).length do
-        if h1 : items[i]! == target then
+      for v in items do
+        if h1 : v == target then
           return true
-        i := (i + 1)
       return false)
 
 def replace_at_i64 (items : List Nat) (idx : Nat) (val : Nat) : List Nat :=
-  Id.run
-    (do
-      let mut out : List Nat := []
-      let mut i : Nat := 0
-      while i < (items).length do
-        if h1 : i == idx then
-          out := out ++ [val]
-        else
-          out := out ++ [items[i]!]
-        i := (i + 1)
-      return out)
+  ((List.range (items).length)).map (fun i => (if i == idx then val else items[i]!))
 
 def combinations_next_i64 (indices : List Nat) (n : Nat) (r : Nat) : List Nat :=
   Id.run
@@ -164,14 +132,10 @@ def combinations_next_i64 (indices : List Nat) (n : Nat) (r : Nat) : List Nat :=
       let val_at_pos : Nat := indices[pos]!
       let base : Nat := (val_at_pos + 1)
       let mut out : List Nat := []
-      let mut i : Nat := 0
-      while i < pos do
+      for i in (List.range pos) do
         out := out ++ [indices[i]!]
-        i := (i + 1)
-      let mut j : Nat := pos
-      while j < r do
+      for j in (List.range' pos (r - pos)) do
         out := out ++ [(base + (j - pos))]
-        j := (j + 1)
       return out)
 
 def combinations_i64 (n : Nat) (r : Nat) : List Nat :=
@@ -181,17 +145,13 @@ def combinations_i64 (n : Nat) (r : Nat) : List Nat :=
       if h1 : (r > n || r == 0) then
         return out
       let mut cur : List Nat := []
-      let mut i : Nat := 0
-      while i < r do
+      for i in (List.range r) do
         cur := cur ++ [i]
-        i := (i + 1)
       let total : Nat := (combinations_count n r)
       let mut step : Nat := 0
       while step < total do
-        let mut j : Nat := 0
-        while j < r do
+        for j in (List.range r) do
           out := out ++ [cur[j]!]
-          j := (j + 1)
         cur := (combinations_next_i64 cur n r)
         step := (step + 1)
       return out)
@@ -206,11 +166,7 @@ def permutations_next_i64 (indices : List Nat) (n : Nat) (r : Nat) : List Nat :=
       let mut next_val : Nat := 0
       while (pos > 0 && !(found_pos)) do
         pos := (pos - 1)
-        let mut used_prefix : List Nat := []
-        let mut p : Nat := 0
-        while p < pos do
-          used_prefix := used_prefix ++ [indices[p]!]
-          p := (p + 1)
+        let used_prefix : List Nat := ((List.range pos)).map (fun p => indices[p]!)
         let prev_at_pos : Nat := indices[pos]!
         let mut cand : Nat := (prev_at_pos + 1)
         while (cand < n && !(found_pos)) do
@@ -221,10 +177,8 @@ def permutations_next_i64 (indices : List Nat) (n : Nat) (r : Nat) : List Nat :=
       if h3 : !(found_pos) then
         return []
       let mut out : List Nat := []
-      let mut i : Nat := 0
-      while i < pos do
+      for i in (List.range pos) do
         out := out ++ [indices[i]!]
-        i := (i + 1)
       out := out ++ [next_val]
       while (out).length < r do
         let mut c : Nat := 0
@@ -243,17 +197,13 @@ def permutations_i64 (n : Nat) (r : Nat) : List Nat :=
       if h1 : (r > n || r == 0) then
         return out
       let mut cur : List Nat := []
-      let mut i : Nat := 0
-      while i < r do
+      for i in (List.range r) do
         cur := cur ++ [i]
-        i := (i + 1)
       let total : Nat := (permutations_count n r)
       let mut step : Nat := 0
       while step < total do
-        let mut j : Nat := 0
-        while j < r do
+        for j in (List.range r) do
           out := out ++ [cur[j]!]
-          j := (j + 1)
         cur := (permutations_next_i64 cur n r)
         step := (step + 1)
       return out)
@@ -267,18 +217,14 @@ def groupby_runs_i64 (keys : List Nat) : List Nat :=
         return out
       let mut start : Nat := 0
       let mut cur_key : Nat := keys[0]!
-      let mut i : Nat := 1
-      while i < n do
+      for i in (List.range' 1 (n - 1)) do
         if h2 : keys[i]! != cur_key then
-          out := out ++ [cur_key]
-          out := out ++ [start]
-          out := out ++ [i]
+          for v in [cur_key, start, i] do
+            out := out ++ [v]
           start := i
           cur_key := keys[i]!
-        i := (i + 1)
-      out := out ++ [cur_key]
-      out := out ++ [start]
-      out := out ++ [n]
+      for v in [cur_key, start, n] do
+        out := out ++ [v]
       return out)
 
 def check_chain_len : Bool :=

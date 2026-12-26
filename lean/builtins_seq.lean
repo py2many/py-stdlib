@@ -6,21 +6,25 @@ def NonNeg :=
 def PosStep :=
   { s : Nat // s > 0 }
 
+def _sign_tag (step : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : step > 0 then
+        return 1
+      if h2 : step < 0 then
+        return 2
+      return 0)
+
 def range_len (start : Int64) (stop : Int64) (step : Int64) : Int64 :=
   Id.run
     (do
       let zero : Int64 := 0
       let one : Int64 := 1
-      let mut dir_tag : Int64 := 0
-      if h1 : step > zero then
-        dir_tag := 1
-      else
-        if h2 : step < zero then
-          dir_tag := 2
-      if h3 : dir_tag == 1 then
+      let __match_subj_1 := (_sign_tag step)
+      if h1 : __match_subj_1 == 1 then
         return (if start < stop then ((((stop - start) - one) / step) + one) else zero)
       else
-        if h4 : dir_tag == 2 then
+        if h2 : __match_subj_1 == 2 then
           return (if start > stop then ((((start - stop) - one) / (-(step))) + one) else zero)
         else
           return zero)
@@ -31,35 +35,40 @@ def range_at (start : Int64) (step : Int64) (idx : Int64) : Int64 :=
       let r : Int64 := (start + (idx * step))
       return r)
 
-def slice_clamp_start (length : Int64) (start : Int64) (step : Int64) : Int64 :=
+def _clamp_fwd (x : Int64) (length : Int64) : Int64 :=
+  Id.run
+    (do
+      let zero : Int64 := 0
+      if h1 : x < zero then
+        return zero
+      if h2 : x > length then
+        return length
+      return x)
+
+def _clamp_rev (x : Int64) (length : Int64) : Int64 :=
   Id.run
     (do
       let zero : Int64 := 0
       let one : Int64 := 1
       let neg1 : Int64 := (zero - one)
-      let step_dir : Nat := (if step ≥ zero then 0 else 1)
-      let mut s : Int64 := start
-      if h1 : s < zero then
-        s := (s + length)
-      if h2 : step_dir == 0 then
-        return (if s < zero then zero else (if s > length then length else s))
-      else
-        return (if s < neg1 then neg1 else (if s ≥ length then (length - one) else s)))
+      let hi : Int64 := (length - one)
+      if h1 : x < neg1 then
+        return neg1
+      if h2 : x ≥ length then
+        return hi
+      return x)
+
+def slice_clamp_start (length : Int64) (start : Int64) (step : Int64) : Int64 :=
+  Id.run
+    (do
+      let s : Int64 := (if start < 0 then (start + length) else start)
+      return (if step ≥ 0 then (_clamp_fwd s length) else (_clamp_rev s length)))
 
 def slice_clamp_stop (length : Int64) (stop : Int64) (step : Int64) : Int64 :=
   Id.run
     (do
-      let zero : Int64 := 0
-      let one : Int64 := 1
-      let neg1 : Int64 := (zero - one)
-      let step_dir : Nat := (if step ≥ zero then 0 else 1)
-      let mut e : Int64 := stop
-      if h1 : e < zero then
-        e := (e + length)
-      if h2 : step_dir == 0 then
-        return (if e < zero then zero else (if e > length then length else e))
-      else
-        return (if e < neg1 then neg1 else (if e ≥ length then (length - one) else e)))
+      let e : Int64 := (if stop < 0 then (stop + length) else stop)
+      return (if step ≥ 0 then (_clamp_fwd e length) else (_clamp_rev e length)))
 
 def slice_len (length : Int64) (start : Int64) (stop : Int64) (step : Int64) : Int64 :=
   Id.run
@@ -152,49 +161,30 @@ def reverse_i64 (xs : List Int64) : List Int64 :=
 def all_bool (xs : List Bool) : Bool :=
   Id.run
     (do
-      let mut i : Nat := 0
-      while i < (xs).length do
-        let flag : Bool := xs[i]!
+      for flag in xs do
         if h1 : !(flag) then
           return false
-        i := (i + 1)
       return true)
 
 def any_bool (xs : List Bool) : Bool :=
   Id.run
     (do
-      let mut i : Nat := 0
-      while i < (xs).length do
-        let flag : Bool := xs[i]!
+      for flag in xs do
         if h1 : flag then
           return true
-        i := (i + 1)
       return false)
 
 def map_add_i64 (xs : List Int64) (delta : Int64) : List Int64 :=
   Id.run
     (do
-      let add_fn := (fun v d => (v + d))
-      let mut out : List Int64 := []
-      let mut i : Nat := 0
-      while i < (xs).length do
-        let v : Int64 := xs[i]!
-        out := out ++ [(add_fn v delta)]
-        i := (i + 1)
-      return out)
+      let add_fn := (fun v => (v + delta))
+      return (xs).map (fun v => (add_fn v)))
 
 def filter_gt_i64 (xs : List Int64) (threshold : Int64) : List Int64 :=
   Id.run
     (do
-      let pred := (fun v t => v > t)
-      let mut out : List Int64 := []
-      let mut i : Nat := 0
-      while i < (xs).length do
-        let v : Int64 := xs[i]!
-        if h1 : (pred v threshold) then
-          out := out ++ [v]
-        i := (i + 1)
-      return out)
+      let pred := (fun v => v > threshold)
+      return (xs).filter (fun v => (pred v)))
 
 theorem range_len_cases :
     (((range_len 0 10 2) == 5 && (range_len 0 10 3) == 4 && (range_len 10 0 (0 - 3)) == 4 && (range_len 10 0 1) == 0 &&

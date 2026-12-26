@@ -84,26 +84,38 @@ def sha256_k : List UInt64 :=
     (word32 26670 28659), (word32 29839 33518), (word32 30885 25455), (word32 33992 30740), (word32 36039 520),
     (word32 37054 65530), (word32 42064 27883), (word32 48889 41975), (word32 50801 30962)]
 
+def _word32_to_bytes (word : UInt64) : List UInt64 :=
+  Id.run
+    (do
+      let w : UInt64 := (mask32 word)
+      return [(mask_byte (w >>> 24)), (mask_byte (w >>> 16)), (mask_byte (w >>> 8)), (mask_byte w)])
+
+def _bytes_eq (a : List UInt64) (b : List UInt64) : Bool :=
+  Id.run
+    (do
+      if h1 : (a).length != (b).length then
+        return false
+      for i in (List.range (a).length) do
+        if h2 : a[i]! != b[i]! then
+          return false
+      return true)
+
 def sha256_schedule (block_bytes : List UInt64) : List UInt64 :=
   Id.run
     (do
       let mut w : List UInt64 := []
-      let mut i : Nat := 0
-      while i < 16 do
+      for i in (List.range 16) do
         let b0 : UInt64 := (mask_byte block_bytes[(i * 4)]!)
         let b1 : UInt64 := (mask_byte block_bytes[((i * 4) + 1)]!)
         let b2 : UInt64 := (mask_byte block_bytes[((i * 4) + 2)]!)
         let b3 : UInt64 := (mask_byte block_bytes[((i * 4) + 3)]!)
         let val : UInt64 := ((((b0 <<< 24) ||| (b1 <<< 16)) ||| (b2 <<< 8)) ||| b3)
         w := w ++ [val]
-        i := (i + 1)
-      let mut j : Nat := 16
-      while j < 64 do
+      for j in (List.range' 16 (64 - 16)) do
         let s0 : UInt64 := (small_sigma0 w[(j - 15)]!)
         let s1 : UInt64 := (small_sigma1 w[(j - 2)]!)
         let next_w : UInt64 := (add32 (add32 w[(j - 16)]! s0) (add32 w[(j - 7)]! s1))
         w := w ++ [next_w]
-        j := (j + 1)
       return w)
 
 def sha256_compress (state : List UInt64) (block_bytes : List UInt64) : List UInt64 :=
@@ -119,8 +131,7 @@ def sha256_compress (state : List UInt64) (block_bytes : List UInt64) : List UIn
       let mut f : UInt64 := state[5]!
       let mut g : UInt64 := state[6]!
       let mut h : UInt64 := state[7]!
-      let mut i : Nat := 0
-      while i < 64 do
+      for i in (List.range 64) do
         let ki : UInt64 := (mask32 k[i]!)
         let wi : UInt64 := (mask32 w[i]!)
         let t1 : UInt64 := (add32 (add32 (add32 h (big_sigma1 e)) (ch e f g)) (add32 ki wi))
@@ -133,7 +144,6 @@ def sha256_compress (state : List UInt64) (block_bytes : List UInt64) : List UIn
         c := b
         b := a
         a := (add32 t1 t2)
-        i := (i + 1)
       return
         [(add32 state[0]! a), (add32 state[1]! b), (add32 state[2]! c), (add32 state[3]! d), (add32 state[4]! e),
           (add32 state[5]! f), (add32 state[6]! g), (add32 state[7]! h)])
@@ -142,41 +152,29 @@ def sha256_pad (msg : List UInt64) : List UInt64 :=
   Id.run
     (do
       let mut out : List UInt64 := []
-      let mut i : Nat := 0
-      let n : Nat := (msg).length
       let mut mlen : UInt64 := 0
       let one : UInt64 := (word32 0 1)
-      while i < n do
-        out := out ++ [(mask_byte msg[i]!)]
+      for b in msg do
+        out := out ++ [(mask_byte b)]
         mlen := (mlen + one)
-        i := (i + 1)
       out := out ++ [128]
       while ((out).length % 64) != 56 do
         out := out ++ [0]
       let bit_len_lo : UInt64 := (mask32 (mlen * 8))
       let bit_len_hi : UInt64 := (mask32 (mlen >>> 29))
-      out := out ++ [(mask_byte (bit_len_hi >>> 24))]
-      out := out ++ [(mask_byte (bit_len_hi >>> 16))]
-      out := out ++ [(mask_byte (bit_len_hi >>> 8))]
-      out := out ++ [(mask_byte bit_len_hi)]
-      out := out ++ [(mask_byte (bit_len_lo >>> 24))]
-      out := out ++ [(mask_byte (bit_len_lo >>> 16))]
-      out := out ++ [(mask_byte (bit_len_lo >>> 8))]
-      out := out ++ [(mask_byte bit_len_lo)]
+      for b in (_word32_to_bytes bit_len_hi) do
+        out := out ++ [b]
+      for b in (_word32_to_bytes bit_len_lo) do
+        out := out ++ [b]
       return out)
 
 def sha256_state_to_bytes (state : List UInt64) : List UInt64 :=
   Id.run
     (do
       let mut out : List UInt64 := []
-      let mut i : Nat := 0
-      while i < 8 do
-        let word : UInt64 := (mask32 state[i]!)
-        out := out ++ [(mask_byte (word >>> 24))]
-        out := out ++ [(mask_byte (word >>> 16))]
-        out := out ++ [(mask_byte (word >>> 8))]
-        out := out ++ [(mask_byte word)]
-        i := (i + 1)
+      for i in (List.range 8) do
+        for b in (_word32_to_bytes state[i]!) do
+          out := out ++ [b]
       return out)
 
 def sha256_digest_bytes (msg : List UInt64) : List UInt64 :=
@@ -184,14 +182,10 @@ def sha256_digest_bytes (msg : List UInt64) : List UInt64 :=
     (do
       let padded : List UInt64 := (sha256_pad msg)
       let mut state : List UInt64 := sha256_init
-      let mut offset : Nat := 0
       let total : Nat := (padded).length
+      let mut offset : Nat := 0
       while offset < total do
-        let mut block : List UInt64 := []
-        let mut j : Nat := 0
-        while j < 64 do
-          block := block ++ [padded[(offset + j)]!]
-          j := (j + 1)
+        let block : List UInt64 := ((List.range 64)).map (fun j => padded[(offset + j)]!)
         state := (sha256_compress state block)
         offset := (offset + 64)
       return (sha256_state_to_bytes state))
@@ -215,14 +209,7 @@ def check_sha256_empty_nist : Bool :=
       let expected : List UInt64 :=
         [227, 176, 196, 66, 152, 252, 28, 20, 154, 251, 244, 200, 153, 111, 185, 36, 39, 174, 65, 228, 100, 155, 147,
           76, 164, 149, 153, 27, 120, 82, 184, 85]
-      if h1 : (d).length != 32 then
-        return false
-      let mut i : Nat := 0
-      while i < 32 do
-        if h2 : d[i]! != expected[i]! then
-          return false
-        i := (i + 1)
-      return true)
+      return (_bytes_eq d expected))
 
 def check_sha256_abc_nist : Bool :=
   Id.run
@@ -231,14 +218,7 @@ def check_sha256_abc_nist : Bool :=
       let expected : List UInt64 :=
         [186, 120, 22, 191, 143, 1, 207, 234, 65, 65, 64, 222, 93, 174, 34, 35, 176, 3, 97, 163, 150, 23, 122, 156, 180,
           16, 255, 97, 242, 0, 21, 173]
-      if h1 : (d).length != 32 then
-        return false
-      let mut i : Nat := 0
-      while i < 32 do
-        if h2 : d[i]! != expected[i]! then
-          return false
-        i := (i + 1)
-      return true)
+      return (_bytes_eq d expected))
 
 theorem lemma_rotr_identity : ((rotr32 (word32 4660 22136) 0) == (word32 4660 22136)) = true := by native_decide
 

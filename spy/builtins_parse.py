@@ -20,23 +20,23 @@ def is_ascii_ws(code: c_int64) -> bool:
         _: False
 
 
-def char_to_digit(code: c_int64, radix: c_int64) -> c_int64:
+def _raw_digit_value(code: c_int64) -> c_int64:
     err: c_int64 = 0 - 1
-    d: c_int64 = err
     if code >= 48 and code <= 57:
-        d = code - 48
-    else:
-        if code >= 65 and code <= 90:
-            d = code - 55
-        else:
-            if code >= 97 and code <= 122:
-                d = code - 87
-            else:
-                return err
-    if d < radix:
-        return d
-    else:
-        return err
+        d1: c_int64 = code - 48
+        return d1
+    if code >= 65 and code <= 90:
+        d2: c_int64 = code - 55
+        return d2
+    if code >= 97 and code <= 122:
+        d3: c_int64 = code - 87
+        return d3
+    return err
+
+
+def char_to_digit(code: c_int64, radix: c_int64) -> c_int64:
+    d: c_int64 = _raw_digit_value(code)
+    return d if d >= 0 and d < radix else 0 - 1
 
 
 def _is_prefix_pair(b0: c_int64, b1: c_int64, radix: c_int64) -> bool:
@@ -151,10 +151,7 @@ def parse_int_radix(codes: List[c_int64], radix: c_int64) -> c_int64:
             if d >= 0:
                 acc = acc * radix + d
         i = i + 1
-    if neg:
-        return -acc
-    else:
-        return acc
+    return -acc if neg else acc
 
 
 def _is_cont(b: c_int64) -> bool:
@@ -191,37 +188,24 @@ def _utf8_d1_ok(b0: c_int64, d1: c_int64) -> bool:
         _: True
 
 
+def _utf8_seq_ok(bs: List[c_int64], i: int, n: int, b0: c_int64, seq_len: int) -> bool:
+    return match seq_len:
+        1: True
+        2: i + 1 < n and _is_cont(bs[i + 1])
+        3: i + 2 < n and _utf8_c1_ok(b0, bs[i + 1]) and _is_cont(bs[i + 2])
+        4: i + 3 < n and _utf8_d1_ok(b0, bs[i + 1]) and _is_cont(bs[i + 2]) and _is_cont(bs[i + 3])
+        _: False
+
+
 def validate_utf8(bs: List[c_int64]) -> bool:
     n: int = len(bs)
     i: int = 0
     while i < n:
         b0: c_int64 = bs[i]
         seq_len: int = _utf8_seq_len(b0)
-        match seq_len:
-            1:
-                i = i + 1
-            2:
-                if i + 1 >= n or not _is_cont(bs[i + 1]):
-                    return False
-                i = i + 2
-            3:
-                if i + 2 >= n:
-                    return False
-                if not _utf8_c1_ok(b0, bs[i + 1]) or not _is_cont(bs[i + 2]):
-                    return False
-                i = i + 3
-            4:
-                if i + 3 >= n:
-                    return False
-                if (
-                    not _utf8_d1_ok(b0, bs[i + 1])
-                    or not _is_cont(bs[i + 2])
-                    or not _is_cont(bs[i + 3])
-                ):
-                    return False
-                i = i + 4
-            _:
-                return False
+        if not _utf8_seq_ok(bs, i, n, b0, seq_len):
+            return False
+        i = i + seq_len
     return True
 
 

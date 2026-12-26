@@ -13,16 +13,13 @@ def lcg_step_pm (state : Nat) : Nat :=
       let a : Nat := 48271
       let q : Nat := 44488
       let r : Nat := 3399
-      let mut s : Nat := (state % m)
-      if h1 : s ≤ 0 then
-        s := 1
+      let rem : Nat := (state % m)
+      let s : Nat := (if rem ≤ 0 then 1 else rem)
       let hi : Nat := (s / q)
       let lo : Nat := (s % q)
       let p : Nat := (a * lo)
       let t : Nat := (r * hi)
-      if h2 : p > t then
-        return (p - t)
-      return ((m - t) + p))
+      return (if p > t then (p - t) else ((m - t) + p)))
 
 def bounded_rand (raw : Nat) (span : Nat) (pre : raw ≥ 0 ∧ span > 0) : { r : Nat // (0 ≤ r ∧ r < span) } :=
   Id.run

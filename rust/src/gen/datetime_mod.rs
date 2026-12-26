@@ -56,25 +56,16 @@ pub fn days_in_month(year: Year, month: Month) -> i32 {
 }
 
 pub fn is_valid_date(year: i32, month: i32, day: i32) -> bool {
-    if year < 1 {
+    if year < 1 || year > 9999 {
         return false;
     } else {
-        if year > 9999 {
+        if month < 1 || month > 12 {
             return false;
         } else {
-            if month < 1 {
+            if day < 1 {
                 return false;
             } else {
-                if month > 12 {
-                    return false;
-                } else {
-                    if day < 1 {
-                        return false;
-                    } else {
-                        let dim: i32 = days_in_month(year, month);
-                        return day <= dim;
-                    }
-                }
+                return day <= days_in_month(year, month);
             }
         }
     }

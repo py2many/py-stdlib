@@ -9,14 +9,10 @@ NonNeg = Annotated[int, n -> n >= 0]
 
 def chain_i64(a: List[int], b: List[int]) -> List[int]:
     out: List[int] = []
-    i: int = 0
-    while i < len(a):
-        out.append(a[i])
-        i = i + 1
-    j: int = 0
-    while j < len(b):
-        out.append(b[j])
-        j = j + 1
+    for x in a:
+        out.append(x)
+    for y in b:
+        out.append(y)
     return out
 
 
@@ -25,9 +21,7 @@ def islice_len(n: int, start: int, stop: int, step: int) -> int:
         step > 0 and n >= 0 and start >= 0 and stop >= 0
     if CHECKER.post:
         result >= 0
-    end: int = stop
-    if end > n:
-        end = n
+    end: int = stop if stop <= n else n
     if start >= end:
         return 0
     span: int = end - start
@@ -38,9 +32,7 @@ def islice_i64(items: List[int], start: int, stop: int, step: int) -> List[int]:
     out: List[int] = []
     if step <= 0:
         return out
-    end: int = stop
-    if end > len(items):
-        end = len(items)
+    end: int = stop if stop <= len(items) else len(items)
     idx: int = start
     while idx < end:
         out.append(items[idx])
@@ -52,11 +44,8 @@ def product_count(sizes: List[int]) -> int:
     if len(sizes) == 0:
         return 1
     total: int = 1
-    i: int = 0
-    while i < len(sizes):
-        sz: int = sizes[i]
+    for sz in sizes:
         total = total * sz
-        i = i + 1
     return total
 
 
@@ -75,22 +64,15 @@ def product_coords_i64(sizes: List[int], idx: int) -> List[int]:
             0: rem
             _: rem // sz
         rev.append(digit)
-    out: List[int] = []
-    j: int = len(rev)
-    while j > 0:
-        j = j - 1
-        out.append(rev[j])
-    return out
+    return [rev[len(rev) - 1 - j] for j in range(len(rev))]
 
 
 def permutations_count(n: int, r: int) -> int:
     if r > n:
         return 0
     total: int = 1
-    i: int = 0
-    while i < r:
+    for i in range(r):
         total = total * (n - i)
-        i = i + 1
     return total
 
 
@@ -101,33 +83,21 @@ def combinations_count(n: int, r: int) -> int:
         return 1
     num: int = 1
     den: int = 1
-    i: int = 0
-    while i < r:
+    for i in range(r):
         num = num * (n - i)
         den = den * (i + 1)
-        i = i + 1
     return num // den
 
 
 def list_has_i64(items: List[int], target: int) -> bool:
-    i: int = 0
-    while i < len(items):
-        if items[i] == target:
+    for v in items:
+        if v == target:
             return True
-        i = i + 1
     return False
 
 
 def replace_at_i64(items: List[int], idx: int, val: int) -> List[int]:
-    out: List[int] = []
-    i: int = 0
-    while i < len(items):
-        if i == idx:
-            out.append(val)
-        else:
-            out.append(items[i])
-        i = i + 1
-    return out
+    return [val if i == idx else items[i] for i in range(len(items))]
 
 
 def combinations_next_i64(indices: List[int], n: int, r: int) -> List[int]:
@@ -144,14 +114,10 @@ def combinations_next_i64(indices: List[int], n: int, r: int) -> List[int]:
     val_at_pos: int = indices[pos]
     base: int = val_at_pos + 1
     out: List[int] = []
-    i: int = 0
-    while i < pos:
+    for i in range(pos):
         out.append(indices[i])
-        i = i + 1
-    j: int = pos
-    while j < r:
+    for j in range(pos, r):
         out.append(base + (j - pos))
-        j = j + 1
     return out
 
 
@@ -160,17 +126,13 @@ def combinations_i64(n: int, r: int) -> List[int]:
     if r > n or r == 0:
         return out
     cur: List[int] = []
-    i: int = 0
-    while i < r:
+    for i in range(r):
         cur.append(i)
-        i = i + 1
     total: int = combinations_count(n, r)
     step: int = 0
     while step < total:
-        j: int = 0
-        while j < r:
+        for j in range(r):
             out.append(cur[j])
-            j = j + 1
         cur = combinations_next_i64(cur, n, r)
         step = step + 1
     return out
@@ -184,11 +146,7 @@ def permutations_next_i64(indices: List[int], n: int, r: int) -> List[int]:
     next_val: int = 0
     while pos > 0 and not found_pos:
         pos = pos - 1
-        used_prefix: List[int] = []
-        p: int = 0
-        while p < pos:
-            used_prefix.append(indices[p])
-            p = p + 1
+        used_prefix: List[int] = [indices[p] for p in range(pos)]
         prev_at_pos: int = indices[pos]
         cand: int = prev_at_pos + 1
         while cand < n and not found_pos:
@@ -199,10 +157,8 @@ def permutations_next_i64(indices: List[int], n: int, r: int) -> List[int]:
     if not found_pos:
         return []
     out: List[int] = []
-    i: int = 0
-    while i < pos:
+    for i in range(pos):
         out.append(indices[i])
-        i = i + 1
     out.append(next_val)
     while len(out) < r:
         c: int = 0
@@ -220,17 +176,13 @@ def permutations_i64(n: int, r: int) -> List[int]:
     if r > n or r == 0:
         return out
     cur: List[int] = []
-    i: int = 0
-    while i < r:
+    for i in range(r):
         cur.append(i)
-        i = i + 1
     total: int = permutations_count(n, r)
     step: int = 0
     while step < total:
-        j: int = 0
-        while j < r:
+        for j in range(r):
             out.append(cur[j])
-            j = j + 1
         cur = permutations_next_i64(cur, n, r)
         step = step + 1
     return out
@@ -244,18 +196,14 @@ def groupby_runs_i64(keys: List[int]) -> List[int]:
         return out
     start: int = 0
     cur_key: int = keys[0]
-    i: int = 1
-    while i < n:
+    for i in range(1, n):
         if keys[i] != cur_key:
-            out.append(cur_key)
-            out.append(start)
-            out.append(i)
+            for v in [cur_key, start, i]:
+                out.append(v)
             start = i
             cur_key = keys[i]
-        i = i + 1
-    out.append(cur_key)
-    out.append(start)
-    out.append(n)
+    for v in [cur_key, start, n]:
+        out.append(v)
     return out
 
 

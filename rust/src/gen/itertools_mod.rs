@@ -29,24 +29,17 @@ pub type PosStep = i32;
 pub type NonNeg = i32;
 pub fn chain_i64(a: &Vec<i32>, b: &Vec<i32>) -> Vec<i32> {
     let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < (a.len() as i32 as i32) {
-        out.push(a[i as usize]);
-        i += 1;
+    for x in a {
+        out.push(*x);
     }
-    let mut j: i32 = 0;
-    while j < (b.len() as i32 as i32) {
-        out.push(b[j as usize]);
-        j += 1;
+    for y in b {
+        out.push(*y);
     }
     return out;
 }
 
 pub fn islice_len(n: i32, start: i32, stop: i32, step: i32) -> i32 {
-    let mut end: i32 = stop;
-    if end > n {
-        end = n;
-    }
+    let end: i32 = if stop <= n { stop } else { n };
     if start >= end {
         return 0;
     }
@@ -59,10 +52,11 @@ pub fn islice_i64(items: &Vec<i32>, start: i32, stop: i32, step: i32) -> Vec<i32
     if step <= 0 {
         return out;
     }
-    let mut end: i32 = stop;
-    if end > items.len() as i32 {
-        end = items.len() as i32;
-    }
+    let end: i32 = if stop <= (items.len() as i32 as i32) {
+        stop
+    } else {
+        items.len() as i32
+    };
     let mut idx: i32 = start;
     while idx < end {
         out.push(items[idx as usize]);
@@ -76,11 +70,8 @@ pub fn product_count(sizes: &Vec<i32>) -> i32 {
         return 1;
     }
     let mut total: i32 = 1;
-    let mut i: i32 = 0;
-    while i < (sizes.len() as i32 as i32) {
-        let sz: i32 = sizes[i as usize];
-        total *= sz;
-        i += 1;
+    for sz in sizes {
+        total *= *sz;
     }
     return total;
 }
@@ -103,13 +94,9 @@ pub fn product_coords_i64(sizes: &Vec<i32>, idx: i32) -> Vec<i32> {
         };
         rev.push(digit);
     }
-    let mut out: Vec<i32> = vec![];
-    let mut j: i32 = rev.len() as i32;
-    while j > 0 {
-        j -= 1;
-        out.push(rev[j as usize]);
-    }
-    return out;
+    return (0..rev.len() as i32)
+        .map(|j| rev[(((rev.len() as i32 as i32) - 1) - (j as i32)) as usize])
+        .collect::<Vec<_>>();
 }
 
 pub fn permutations_count(n: i32, r: i32) -> i32 {
@@ -117,10 +104,8 @@ pub fn permutations_count(n: i32, r: i32) -> i32 {
         return 0;
     }
     let mut total: i32 = 1;
-    let mut i: i32 = 0;
-    while i < r {
-        total *= (n - i);
-        i += 1;
+    for i in (0..r) {
+        total *= (n - (i as i32));
     }
     return total;
 }
@@ -134,38 +119,32 @@ pub fn combinations_count(n: i32, r: i32) -> i32 {
     }
     let mut num: i32 = 1;
     let mut den: i32 = 1;
-    let mut i: i32 = 0;
-    while i < r {
-        num *= (n - i);
-        den *= (i + 1);
-        i += 1;
+    for i in (0..r) {
+        num *= (n - (i as i32));
+        den *= ((i as i32) + 1);
     }
     return (num / den);
 }
 
 pub fn list_has_i64(items: &Vec<i32>, target: i32) -> bool {
-    let mut i: i32 = 0;
-    while i < (items.len() as i32 as i32) {
-        if items[i as usize] == target {
+    for v in items {
+        if *v == target {
             return true;
         }
-        i += 1;
     }
     return false;
 }
 
 pub fn replace_at_i64(items: &Vec<i32>, idx: i32, val: i32) -> Vec<i32> {
-    let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < (items.len() as i32 as i32) {
-        if i == idx {
-            out.push(val);
-        } else {
-            out.push(items[i as usize]);
-        }
-        i += 1;
-    }
-    return out;
+    return (0..items.len() as i32)
+        .map(|i| {
+            if (i as i32) == idx {
+                val
+            } else {
+                items[i as usize]
+            }
+        })
+        .collect::<Vec<_>>();
 }
 
 pub fn combinations_next_i64(indices: &Vec<i32>, n: i32, r: i32) -> Vec<i32> {
@@ -186,15 +165,11 @@ pub fn combinations_next_i64(indices: &Vec<i32>, n: i32, r: i32) -> Vec<i32> {
     let val_at_pos: i32 = indices[pos as usize];
     let base: i32 = (val_at_pos + 1);
     let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < pos {
+    for i in (0..pos) {
         out.push(indices[i as usize]);
-        i += 1;
     }
-    let mut j: i32 = pos;
-    while j < r {
-        out.push((base + (j - pos)));
-        j += 1;
+    for j in (pos..r) {
+        out.push((base + ((j as i32) - pos)));
     }
     return out;
 }
@@ -205,18 +180,14 @@ pub fn combinations_i64(n: i32, r: i32) -> Vec<i32> {
         return out;
     }
     let mut cur: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < r {
+    for i in (0..r) {
         cur.push(i);
-        i += 1;
     }
     let total: i32 = combinations_count(n, r);
     let mut step: i32 = 0;
     while step < total {
-        let mut j: i32 = 0;
-        while j < r {
+        for j in (0..r) {
             out.push(cur[j as usize]);
-            j += 1;
         }
         cur = combinations_next_i64(&cur, n, r);
         step += 1;
@@ -233,12 +204,7 @@ pub fn permutations_next_i64(indices: &Vec<i32>, n: i32, r: i32) -> Vec<i32> {
     let mut next_val: i32 = 0;
     while pos > 0 && !(found_pos) {
         pos -= 1;
-        let mut used_prefix: Vec<i32> = vec![];
-        let mut p: i32 = 0;
-        while p < pos {
-            used_prefix.push(indices[p as usize]);
-            p += 1;
-        }
+        let used_prefix: Vec<i32> = (0..pos).map(|p| indices[p as usize]).collect::<Vec<_>>();
         let prev_at_pos: i32 = indices[pos as usize];
         let mut cand: i32 = (prev_at_pos + 1);
         while cand < n && !(found_pos) {
@@ -253,10 +219,8 @@ pub fn permutations_next_i64(indices: &Vec<i32>, n: i32, r: i32) -> Vec<i32> {
         return vec![] as Vec<i32>;
     }
     let mut out: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < pos {
+    for i in (0..pos) {
         out.push(indices[i as usize]);
-        i += 1;
     }
     out.push(next_val);
     while (out.len() as i32 as i32) < r {
@@ -279,18 +243,14 @@ pub fn permutations_i64(n: i32, r: i32) -> Vec<i32> {
         return out;
     }
     let mut cur: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    while i < r {
+    for i in (0..r) {
         cur.push(i);
-        i += 1;
     }
     let total: i32 = permutations_count(n, r);
     let mut step: i32 = 0;
     while step < total {
-        let mut j: i32 = 0;
-        while j < r {
+        for j in (0..r) {
             out.push(cur[j as usize]);
-            j += 1;
         }
         cur = permutations_next_i64(&cur, n, r);
         step += 1;
@@ -306,20 +266,18 @@ pub fn groupby_runs_i64(keys: &Vec<i32>) -> Vec<i32> {
     }
     let mut start: i32 = 0;
     let mut cur_key: i32 = keys[0 as usize];
-    let mut i: i32 = 1;
-    while i < n {
+    for i in (1..n) {
         if keys[i as usize] != cur_key {
-            out.push(cur_key);
-            out.push(start);
-            out.push(i);
+            for v in vec![cur_key, start, i] {
+                out.push(v);
+            }
             start = i;
             cur_key = keys[i as usize];
         }
-        i += 1;
     }
-    out.push(cur_key);
-    out.push(start);
-    out.push(n);
+    for v in vec![cur_key, start, n] {
+        out.push(v);
+    }
     return out;
 }
 

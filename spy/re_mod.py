@@ -72,15 +72,16 @@ MAX_STATES: int = 16384
 
 
 def _trunc_list(xs: List[int], new_len: int) -> List[int]:
-    out: List[int] = []
-    i: int = 0
-    limit: int = new_len
-    if limit > len(xs):
-        limit = len(xs)
-    while i < limit:
-        out.append(xs[i])
-        i = i + 1
-    return out
+    limit: int = new_len if new_len <= len(xs) else len(xs)
+    return [xs[i] for i in range(limit)]
+
+
+def _tok_triple(tag: int, a1: int, a2: int) -> List[int]:
+    return [tag, a1, a2]
+
+
+def _state_entry(op: int, a1: int, a2: int, o1: int, o2: int) -> List[int]:
+    return [op, a1, a2, o1, o2]
 
 
 def _invalid_nfa() -> List[int]:
@@ -306,9 +307,8 @@ def _parse_char_class(pattern: List[int], start_i: int) -> List[int]:
             nxt: int = pattern[i + 1]
             sk: int = _shorthand_cset_kind(nxt)
             if sk != 0:
-                added.append(sk)
-                added.append(0)
-                added.append(0)
+                for v in _tok_triple(sk, 0, 0):
+                    added.append(v)
                 i += 2
                 continue
             lo = _escape_char_code(nxt)
@@ -319,21 +319,17 @@ def _parse_char_class(pattern: List[int], start_i: int) -> List[int]:
             hr: List[int] = _parse_class_hi(pattern, i, lo)
             if hr[0] == 0:
                 return [0, i, 0, 0]
-            added.append(hr[2])
-            added.append(hr[3])
-            added.append(hr[4])
+            for v in _tok_triple(hr[2], hr[3], hr[4]):
+                added.append(v)
             i += hr[1]
         else:
-            added.append(0)
-            added.append(lo)
-            added.append(lo)
+            for v in _tok_triple(0, lo, lo):
+                added.append(v)
     if not closed:
         return [0, i, 0, 0]
     res: List[int] = [1, i, negated, len(added)]
-    k: int = 0
-    while k < len(added):
+    for k in range(len(added)):
         res.append(added[k])
-        k += 1
     return res
 
 
@@ -385,68 +381,39 @@ def _parse_brace_quant(pattern: List[int], start_i: int) -> List[int]:
 def _build_repeat_slice(
     toks: List[int], atom_start: int, atom_end: int, m: int, max_n: int, unbounded: int
 ) -> List[int]:
-    atom: List[int] = []
-    k: int = atom_start
-    while k < atom_end:
-        atom.append(toks[k])
-        k += 1
-    out: List[int] = []
-    out.append(TOK_LPAREN)
-    out.append(0)
-    out.append(0)
+    atom: List[int] = [toks[k] for k in range(atom_start, atom_end)]
     if m == 0 and unbounded == 0 and max_n == 0:
-        out.append(TOK_EPS)
-        out.append(0)
-        out.append(0)
-        out.append(TOK_RPAREN)
-        out.append(0)
-        out.append(0)
-        return out
+        return [TOK_LPAREN, 0, 0, TOK_EPS, 0, 0, TOK_RPAREN, 0, 0]
+    out: List[int] = [TOK_LPAREN, 0, 0]
     wrote: bool = False
-    r: int = 0
-    while r < m:
+    for _r in range(m):
         if wrote:
-            out.append(TOK_CONCAT)
-            out.append(0)
-            out.append(0)
-        j: int = 0
-        while j < len(atom):
+            for v in _tok_triple(TOK_CONCAT, 0, 0):
+                out.append(v)
+        for j in range(len(atom)):
             out.append(atom[j])
-            j += 1
         wrote = True
-        r += 1
     if unbounded == 1:
         if wrote:
-            out.append(TOK_CONCAT)
-            out.append(0)
-            out.append(0)
-        j2: int = 0
-        while j2 < len(atom):
+            for v in _tok_triple(TOK_CONCAT, 0, 0):
+                out.append(v)
+        for j2 in range(len(atom)):
             out.append(atom[j2])
-            j2 += 1
-        out.append(TOK_STAR)
-        out.append(0)
-        out.append(0)
+        for v in _tok_triple(TOK_STAR, 0, 0):
+            out.append(v)
     else:
         opt_count: int = max_n - m
-        q: int = 0
-        while q < opt_count:
+        for _q in range(opt_count):
             if wrote:
-                out.append(TOK_CONCAT)
-                out.append(0)
-                out.append(0)
-            j3: int = 0
-            while j3 < len(atom):
+                for v in _tok_triple(TOK_CONCAT, 0, 0):
+                    out.append(v)
+            for j3 in range(len(atom)):
                 out.append(atom[j3])
-                j3 += 1
-            out.append(TOK_QMARK)
-            out.append(0)
-            out.append(0)
+            for v in _tok_triple(TOK_QMARK, 0, 0):
+                out.append(v)
             wrote = True
-            q += 1
-    out.append(TOK_RPAREN)
-    out.append(0)
-    out.append(0)
+    for v in _tok_triple(TOK_RPAREN, 0, 0):
+        out.append(v)
     return out
 
 
@@ -464,9 +431,8 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
         a2: int = toks[ti + 2]
         ti += 3
         if _is_atom_tag(tag):
-            post.append(tag)
-            post.append(a1)
-            post.append(a2)
+            for v in _tok_triple(tag, a1, a2):
+                post.append(v)
             continue
         tok_kind: int = match tag:
             20: 1
@@ -478,9 +444,8 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
             26: 4
             _: 0
         if tok_kind == 4:
-            post.append(tag)
-            post.append(0)
-            post.append(0)
+            for v in _tok_triple(tag, 0, 0):
+                post.append(v)
             continue
         if tok_kind == 1:
             if osp < len(op_stack):
@@ -495,9 +460,8 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
                 top: int = op_stack[osp]
                 if top == TOK_LPAREN:
                     break
-                post.append(top)
-                post.append(0)
-                post.append(0)
+                for v in _tok_triple(top, 0, 0):
+                    post.append(v)
             continue
         if tok_kind == 3:
             p_cur: int = _tok_prec(tag)
@@ -507,9 +471,8 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
                     break
                 if _tok_prec(top2) >= p_cur:
                     osp -= 1
-                    post.append(top2)
-                    post.append(0)
-                    post.append(0)
+                    for v in _tok_triple(top2, 0, 0):
+                        post.append(v)
                 else:
                     break
             if osp < len(op_stack):
@@ -523,9 +486,8 @@ def _shunting_yard(toks: List[int], tlen: int) -> List[int]:
         top3: int = op_stack[osp]
         if top3 == TOK_LPAREN:
             return []
-        post.append(top3)
-        post.append(0)
-        post.append(0)
+        for v in _tok_triple(top3, 0, 0):
+            post.append(v)
     return post
 
 
@@ -553,11 +515,8 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
                 _: ptag
             num_states += 1
             sid: int = num_states
-            states.append(op_emit)
-            states.append(pa1)
-            states.append(pa2)
-            states.append(0)
-            states.append(0)
+            for v in _state_entry(op_emit, pa1, pa2, 0, 0):
+                states.append(v)
             if fsp < len(frag_s):
                 frag_s[fsp] = sid
                 frag_e[fsp] = sid
@@ -590,16 +549,10 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
             sp: int = num_states + 1
             jn: int = num_states + 2
             num_states += 2
-            states.append(OP_SPLIT)
-            states.append(0)
-            states.append(0)
-            states.append(s1a)
-            states.append(s2a)
-            states.append(OP_JMP)
-            states.append(0)
-            states.append(0)
-            states.append(0)
-            states.append(0)
+            for v in _state_entry(OP_SPLIT, 0, 0, s1a, s2a):
+                states.append(v)
+            for v in _state_entry(OP_JMP, 0, 0, 0, 0):
+                states.append(v)
             states[(e1a - 1) * 5 + 3] = jn
             states[(e2a - 1) * 5 + 3] = jn
             frag_s[fsp] = sp
@@ -614,16 +567,10 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
         sp_u: int = num_states + 1
         jn_u: int = num_states + 2
         num_states += 2
-        states.append(OP_SPLIT)
-        states.append(0)
-        states.append(0)
-        states.append(s1u)
-        states.append(jn_u)
-        states.append(OP_JMP)
-        states.append(0)
-        states.append(0)
-        states.append(0)
-        states.append(0)
+        for v in _state_entry(OP_SPLIT, 0, 0, s1u, jn_u):
+            states.append(v)
+        for v in _state_entry(OP_JMP, 0, 0, 0, 0):
+            states.append(v)
         valid_u: int = match ptag:
             24: 1
             25: 1
@@ -647,22 +594,15 @@ def _build_nfa(post: List[int], cset: List[int]) -> List[int]:
     end_state: int = frag_e[0]
     num_states += 1
     match_state: int = num_states
-    states.append(OP_MATCH)
-    states.append(0)
-    states.append(0)
-    states.append(0)
-    states.append(0)
+    for v in _state_entry(OP_MATCH, 0, 0, 0, 0):
+        states.append(v)
     states[(end_state - 1) * 5 + 3] = match_state
 
     out_nfa: List[int] = [1, num_states, start_state, len(cset)]
-    si: int = 0
-    while si < len(states):
+    for si in range(len(states)):
         out_nfa.append(states[si])
-        si += 1
-    ci: int = 0
-    while ci < len(cset):
+    for ci in range(len(cset)):
         out_nfa.append(cset[ci])
-        ci += 1
     return out_nfa
 
 
@@ -694,15 +634,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                 return _invalid_nfa()
             nxt: int = pattern[i + 1]
             if prev_is_atom:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = TOK_CONCAT
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
-                else:
-                    toks.append(TOK_CONCAT)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
+                for v in _tok_triple(TOK_CONCAT, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
             last_atom_start = tlen
             sk: int = _shorthand_tag(nxt)
             lit_tag: int = match sk:
@@ -711,15 +648,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             lit_arg: int = match sk:
                 0: _escape_char_code(nxt)
                 _: 0
-            if tlen + 2 < len(toks):
-                toks[tlen] = lit_tag
-                toks[tlen + 1] = lit_arg
-                toks[tlen + 2] = 0
-            else:
-                toks.append(lit_tag)
-                toks.append(lit_arg)
-                toks.append(0)
-            tlen += 3
+            for v in _tok_triple(lit_tag, lit_arg, 0):
+                if tlen < len(toks):
+                    toks[tlen] = v
+                else:
+                    toks.append(v)
+                tlen += 1
             last_atom_end = tlen
             prev_is_atom = True
             last_is_quant = False
@@ -734,33 +668,25 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             neg: int = parsed[2]
             add_len: int = parsed[3]
             c_off: int = len(cset)
-            k: int = 0
-            while k < add_len:
+            for k in range(add_len):
                 cset.append(parsed[4 + k])
-                k += 1
             if prev_is_atom:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = TOK_CONCAT
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
-                else:
-                    toks.append(TOK_CONCAT)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
+                for v in _tok_triple(TOK_CONCAT, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
             last_atom_start = tlen
             cls_tag: int = match neg:
                 1: TOK_NCHARSET
                 _: TOK_CHARSET
-            if tlen + 2 < len(toks):
-                toks[tlen] = cls_tag
-                toks[tlen + 1] = c_off
-                toks[tlen + 2] = add_len
-            else:
-                toks.append(cls_tag)
-                toks.append(c_off)
-                toks.append(add_len)
-            tlen += 3
+            for v in _tok_triple(cls_tag, c_off, add_len):
+                if tlen < len(toks):
+                    toks[tlen] = v
+                else:
+                    toks.append(v)
+                tlen += 1
             last_atom_end = tlen
             prev_is_atom = True
             last_is_quant = False
@@ -769,29 +695,23 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             continue
         if ck == 3:
             if prev_is_atom:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = TOK_CONCAT
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
-                else:
-                    toks.append(TOK_CONCAT)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
+                for v in _tok_triple(TOK_CONCAT, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
             if gsp < len(group_starts):
                 group_starts[gsp] = tlen
             else:
                 group_starts.append(tlen)
             gsp += 1
-            if tlen + 2 < len(toks):
-                toks[tlen] = TOK_LPAREN
-                toks[tlen + 1] = 0
-                toks[tlen + 2] = 0
-            else:
-                toks.append(TOK_LPAREN)
-                toks.append(0)
-                toks.append(0)
-            tlen += 3
+            for v in _tok_triple(TOK_LPAREN, 0, 0):
+                if tlen < len(toks):
+                    toks[tlen] = v
+                else:
+                    toks.append(v)
+                tlen += 1
             prev_is_atom = False
             last_is_quant = False
             last_is_anchor = False
@@ -803,26 +723,20 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             if gsp == 0:
                 return _invalid_nfa()
             if not prev_is_atom:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = TOK_EPS
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
-                else:
-                    toks.append(TOK_EPS)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
+                for v in _tok_triple(TOK_EPS, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
             gsp -= 1
             gs: int = group_starts[gsp]
-            if tlen + 2 < len(toks):
-                toks[tlen] = TOK_RPAREN
-                toks[tlen + 1] = 0
-                toks[tlen + 2] = 0
-            else:
-                toks.append(TOK_RPAREN)
-                toks.append(0)
-                toks.append(0)
-            tlen += 3
+            for v in _tok_triple(TOK_RPAREN, 0, 0):
+                if tlen < len(toks):
+                    toks[tlen] = v
+                else:
+                    toks.append(v)
+                tlen += 1
             last_atom_start = gs
             last_atom_end = tlen
             prev_is_atom = True
@@ -832,24 +746,18 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             continue
         if ck == 5:
             if not prev_is_atom:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = TOK_EPS
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
+                for v in _tok_triple(TOK_EPS, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
+            for v in _tok_triple(TOK_ALT, 0, 0):
+                if tlen < len(toks):
+                    toks[tlen] = v
                 else:
-                    toks.append(TOK_EPS)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
-            if tlen + 2 < len(toks):
-                toks[tlen] = TOK_ALT
-                toks[tlen + 1] = 0
-                toks[tlen + 2] = 0
-            else:
-                toks.append(TOK_ALT)
-                toks.append(0)
-                toks.append(0)
-            tlen += 3
+                    toks.append(v)
+                tlen += 1
             prev_is_atom = False
             last_is_quant = False
             last_is_anchor = False
@@ -871,15 +779,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                 '?': TOK_QMARK
                 _: 0
             if q_tag != 0:
-                if tlen + 2 < len(toks):
-                    toks[tlen] = q_tag
-                    toks[tlen + 1] = 0
-                    toks[tlen + 2] = 0
-                else:
-                    toks.append(q_tag)
-                    toks.append(0)
-                    toks.append(0)
-                tlen += 3
+                for v in _tok_triple(q_tag, 0, 0):
+                    if tlen < len(toks):
+                        toks[tlen] = v
+                    else:
+                        toks.append(v)
+                    tlen += 1
                 i += 1
             else:
                 br: List[int] = _parse_brace_quant(pattern, i)
@@ -891,14 +796,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
                     toks, last_atom_start, last_atom_end, br[2], br[3], br[4]
                 )
                 tlen = last_atom_start
-                ri: int = 0
-                while ri < len(rep):
+                for ri in range(len(rep)):
                     if tlen < len(toks):
                         toks[tlen] = rep[ri]
                     else:
                         toks.append(rep[ri])
                     tlen += 1
-                    ri += 1
                 last_atom_end = tlen
                 i = br[1]
             prev_is_atom = True
@@ -906,15 +809,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             last_is_anchor = False
             continue
         if prev_is_atom:
-            if tlen + 2 < len(toks):
-                toks[tlen] = TOK_CONCAT
-                toks[tlen + 1] = 0
-                toks[tlen + 2] = 0
-            else:
-                toks.append(TOK_CONCAT)
-                toks.append(0)
-                toks.append(0)
-            tlen += 3
+            for v in _tok_triple(TOK_CONCAT, 0, 0):
+                if tlen < len(toks):
+                    toks[tlen] = v
+                else:
+                    toks.append(v)
+                tlen += 1
         last_atom_start = tlen
         a_tag: int = match c:
             '.': TOK_ANY
@@ -930,15 +830,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
             '^': True
             '$': True
             _: False
-        if tlen + 2 < len(toks):
-            toks[tlen] = a_tag
-            toks[tlen + 1] = a_arg
-            toks[tlen + 2] = 0
-        else:
-            toks.append(a_tag)
-            toks.append(a_arg)
-            toks.append(0)
-        tlen += 3
+        for v in _tok_triple(a_tag, a_arg, 0):
+            if tlen < len(toks):
+                toks[tlen] = v
+            else:
+                toks.append(v)
+            tlen += 1
         last_atom_end = tlen
         prev_is_atom = True
         last_is_quant = False
@@ -947,15 +844,12 @@ def compile_nfa(pattern: List[int]) -> List[int]:
     if gsp != 0:
         return _invalid_nfa()
     if not prev_is_atom:
-        if tlen + 2 < len(toks):
-            toks[tlen] = TOK_EPS
-            toks[tlen + 1] = 0
-            toks[tlen + 2] = 0
-        else:
-            toks.append(TOK_EPS)
-            toks.append(0)
-            toks.append(0)
-        tlen += 3
+        for v in _tok_triple(TOK_EPS, 0, 0):
+            if tlen < len(toks):
+                toks[tlen] = v
+            else:
+                toks.append(v)
+            tlen += 1
 
     post: List[int] = _shunting_yard(toks, tlen)
     if len(post) == 0:
@@ -983,11 +877,7 @@ def _nfa_sim(
         return 0
     cbase: int = 4 + num_states * 5
 
-    vis: List[int] = []
-    vi: int = 0
-    while vi < num_states:
-        vis.append(0)
-        vi += 1
+    vis: List[int] = [0 for _vi in range(num_states)]
 
     gen: int = 1
     cur: List[int] = []
@@ -1019,23 +909,27 @@ def _nfa_sim(
             if eps_act == 1:
                 if not require_end or pos == tlen:
                     best = pos + 1
-            elif eps_act == 2:
+                continue
+            if eps_act == 2:
                 o1: int = nfa[off + 3]
                 if o1 != 0:
                     work.append(o1)
-            elif eps_act == 3:
+                continue
+            if eps_act == 3:
                 o1s: int = nfa[off + 3]
                 o2s: int = nfa[off + 4]
                 if o1s != 0:
                     work.append(o1s)
                 if o2s != 0:
                     work.append(o2s)
-            elif eps_act == 5:
+                continue
+            if eps_act == 5:
                 if pos == tlen:
                     o1e: int = nfa[off + 3]
                     if o1e != 0:
                         work.append(o1e)
-            elif eps_act == 0:
+                continue
+            if eps_act == 0:
                 cur.append(s)
         if pos >= tlen:
             break
@@ -1043,15 +937,13 @@ def _nfa_sim(
             break
         ch: int = text[pos]
         next_work: List[int] = []
-        ci: int = 0
-        while ci < len(cur):
+        for ci in range(len(cur)):
             cs: int = cur[ci]
             coff: int = 4 + (cs - 1) * 5
             if _state_matches_char(nfa, cbase, coff, ch):
                 nxt_s: int = nfa[coff + 3]
                 if nxt_s != 0:
                     next_work.append(nxt_s)
-            ci += 1
         cur = []
         work = next_work
         pos += 1
@@ -1083,12 +975,10 @@ def nfa_search_span(nfa: List[int], text: List[int], from_pos: int) -> List[int]
     if not is_valid_nfa(nfa):
         return []
     tlen: int = len(text)
-    pos: int = from_pos
-    while pos <= tlen:
+    for pos in range(from_pos, tlen + 1):
         res: int = _nfa_sim(nfa, text, pos, False)
         if res > 0:
             return [pos, res - 1]
-        pos += 1
     return []
 
 

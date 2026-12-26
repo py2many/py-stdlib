@@ -6,12 +6,10 @@ def Capacity :=
 def lru_find_key (keys : List Nat) (key : Nat) : Nat :=
   Id.run
     (do
-      let mut i : Nat := 0
       let n : Nat := (keys).length
-      while i < n do
+      for i in (List.range n) do
         if h1 : keys[i]! == key then
           return i
-        i := (i + 1)
       return n)
 
 def lru_touch (keys : List Nat) (idx : Nat) : List Nat :=
@@ -21,11 +19,9 @@ def lru_touch (keys : List Nat) (idx : Nat) : List Nat :=
       if h1 : idx ≥ n then
         return keys
       let mut out : List Nat := []
-      let mut i : Nat := 0
-      while i < n do
+      for i in (List.range n) do
         if h2 : i != idx then
           out := out ++ [keys[i]!]
-        i := (i + 1)
       out := out ++ [keys[idx]!]
       return out)
 
@@ -43,14 +39,10 @@ def lru_insert (keys : List Nat) (key : Nat) (capacity : Nat) (pre : capacity > 
       let idx : Nat := (lru_find_key keys key)
       if h1 : idx < (keys).length then
         return (lru_touch keys idx)
+      let start : Nat := (if (keys).length ≥ capacity then (((keys).length - capacity) + 1) else 0)
       let mut out : List Nat := []
-      let mut start : Nat := 0
-      if h2 : (keys).length ≥ capacity then
-        start := (((keys).length - capacity) + 1)
-      let mut i : Nat := start
-      while i < (keys).length do
+      for i in (List.range' start ((keys).length - start)) do
         out := out ++ [keys[i]!]
-        i := (i + 1)
       out := out ++ [key]
       return out)
 
@@ -73,10 +65,8 @@ def reduce_sum_i64 (items : List Nat) (init : Nat) : Nat :=
     (do
       let step := (fun acc x => (acc + x))
       let mut acc : Nat := init
-      let mut i : Nat := 0
-      while i < (items).length do
-        acc := (step acc items[i]!)
-        i := (i + 1)
+      for v in items do
+        acc := (step acc v)
       return acc)
 
 def reduce_prod_i64 (items : List Nat) (init : Nat) : Nat :=
@@ -84,21 +74,17 @@ def reduce_prod_i64 (items : List Nat) (init : Nat) : Nat :=
     (do
       let step := (fun acc x => (acc * x))
       let mut acc : Nat := init
-      let mut i : Nat := 0
-      while i < (items).length do
-        acc := (step acc items[i]!)
-        i := (i + 1)
+      for v in items do
+        acc := (step acc v)
       return acc)
 
 def reduce_max_i64 (items : List Nat) (init : Nat) : Nat :=
   Id.run
     (do
       let mut acc : Nat := init
-      let mut i : Nat := 0
-      while i < (items).length do
-        if h1 : items[i]! > acc then
-          acc := items[i]!
-        i := (i + 1)
+      for v in items do
+        if h1 : v > acc then
+          acc := v
       return acc)
 
 def check_lru_eviction_order : Bool :=

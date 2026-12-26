@@ -65,69 +65,49 @@ pub fn deque_is_full(cur_len: i32, maxlen: i32) -> bool {
 }
 
 pub fn list_contains_i64(items: &Vec<i32>, target: i32) -> bool {
-    let mut i: i32 = 0;
-    let n: i32 = items.len() as i32;
-    while i < n {
-        if items[i as usize] == target {
+    for v in items {
+        if *v == target {
             return true;
         }
-        i += 1;
     }
     return false;
 }
 
 pub fn count_occurrences_i64(items: &Vec<i32>, target: i32) -> i32 {
     let mut total: i32 = 0;
-    let mut i: i32 = 0;
-    let n: i32 = items.len() as i32;
-    while i < n {
-        if items[i as usize] == target {
+    for v in items {
+        if *v == target {
             total += 1;
         }
-        i += 1;
     }
     return total;
 }
 
 pub fn unique_keys_i64(items: &Vec<i32>) -> Vec<i32> {
     let mut keys: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    let n: i32 = items.len() as i32;
-    while i < n {
-        let val: i32 = items[i as usize];
-        if !(list_contains_i64(&keys, val)) {
-            keys.push(val);
+    for val in items {
+        if !(list_contains_i64(&keys, *val)) {
+            keys.push(*val);
         }
-        i += 1;
     }
     return keys;
 }
 
 pub fn counter_values_i64(items: &Vec<i32>, keys: &Vec<i32>) -> Vec<i32> {
-    let mut counts: Vec<i32> = vec![];
-    let mut i: i32 = 0;
-    let n: i32 = keys.len() as i32;
-    while i < n {
-        counts.push(count_occurrences_i64(items, keys[i as usize]));
-        i += 1;
-    }
-    return counts;
+    return (0..keys.len() as i32)
+        .map(|i| count_occurrences_i64(items, keys[i as usize]))
+        .collect::<Vec<_>>();
 }
 
 pub fn most_common_indices(counts: &Vec<i32>, k: i32) -> Vec<i32> {
     let n: i32 = counts.len() as i32;
-    let mut limit: i32 = k;
-    if limit > n {
-        limit = n;
-    }
+    let limit: i32 = if k <= n { k } else { n };
     let mut chosen: Vec<i32> = vec![];
-    let mut step: i32 = 0;
-    while step < limit {
+    for _step in (0..limit) {
         let mut best_idx: i32 = 0;
         let mut best_val: i32 = 0;
         let mut found_any: bool = false;
-        let mut j: i32 = 0;
-        while j < n {
+        for j in (0..n) {
             if !(list_contains_i64(&chosen, j)) {
                 let v: i32 = counts[j as usize];
                 if !(found_any) || v > best_val {
@@ -136,12 +116,10 @@ pub fn most_common_indices(counts: &Vec<i32>, k: i32) -> Vec<i32> {
                     found_any = true;
                 }
             }
-            j += 1;
         }
         if found_any {
             chosen.push(best_idx);
         }
-        step += 1;
     }
     return chosen;
 }

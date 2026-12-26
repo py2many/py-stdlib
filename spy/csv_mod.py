@@ -22,12 +22,9 @@ def csv_is_ws(b: c_int64) -> bool:
 
 
 def _contains_code(xs: List[c_int64], target: c_int64) -> bool:
-    n: int = len(xs)
-    i: int = 0
-    while i < n:
-        if xs[i] == target:
+    for x in xs:
+        if x == target:
             return True
-        i = i + 1
     return False
 
 
@@ -37,28 +34,21 @@ def csv_needs_quote(
     quote: c_int64,
     lineterminator_bytes: List[c_int64],
 ) -> bool:
-    n: int = len(field_bytes)
-    i: int = 0
-    while i < n:
-        c: c_int64 = field_bytes[i]
+    for c in field_bytes:
         if c == delim:
             return True
         if quote >= 0 and c == quote:
             return True
         if _contains_code(lineterminator_bytes, c):
             return True
-        i = i + 1
     return False
 
 
 def _list_len_i64(xs: List[c_int64]) -> c_int64:
     total: c_int64 = 0
     one: c_int64 = 1
-    i: int = 0
-    n: int = len(xs)
-    while i < n:
+    for _x in xs:
         total = total + one
-        i = i + 1
     return total
 
 
@@ -66,25 +56,135 @@ def _flush_field(
     out: List[c_int64], field: List[c_int64], flen: c_int64
 ) -> List[c_int64]:
     res: List[c_int64] = []
-    i: int = 0
-    olen: int = len(out)
-    while i < olen:
-        res.append(out[i])
-        i = i + 1
+    for x in out:
+        res.append(x)
     res.append(flen)
-    j: int = 0
-    n: int = len(field)
-    while j < n:
-        res.append(field[j])
-        j = j + 1
+    for y in field:
+        res.append(y)
     return res
 
 
 def _err_result(code: c_int64, detail: c_int64) -> List[c_int64]:
-    res: List[c_int64] = []
-    res.append(code)
-    res.append(detail)
-    return res
+    return [code, detail]
+
+
+def _quote_enabled(quoting: c_int64) -> bool:
+    return match quoting:
+        3: False
+        _: True
+
+
+def _esc_without_quote(quoting: c_int64, has_quote: bool) -> bool:
+    return match quoting:
+        3: True
+        _: not has_quote
+
+
+def _end_error_code(state: int) -> c_int64:
+    return match state:
+        2: 4
+        4: 5
+        _: 0
+
+
+def _csv_start_action(
+    ch: c_int64,
+    delim: c_int64,
+    quote: c_int64,
+    escape: c_int64,
+    has_quote: bool,
+    has_escape: bool,
+    quote_enabled: bool,
+    skipinitialspace: bool,
+) -> int:
+    if skipinitialspace and csv_is_ws(ch):
+        return 5
+    if has_quote and quote_enabled and ch == quote:
+        return 2
+    if has_escape and ch == escape:
+        return 3
+    if ch == delim:
+        return 4
+    return 1
+
+
+def _csv_in_field_action(
+    ch: c_int64,
+    delim: c_int64,
+    escape: c_int64,
+    has_escape: bool,
+    esc_without_quote: bool,
+) -> int:
+    if has_escape and ch == escape and esc_without_quote:
+        return 3
+    if ch == delim:
+        return 4
+    return 0
+
+
+def _csv_quoted_action(
+    ch: c_int64,
+    is_dq: bool,
+    quote: c_int64,
+    escape: c_int64,
+    has_quote: bool,
+    has_escape: bool,
+) -> int:
+    if has_escape and ch == escape:
+        return 3
+    if is_dq:
+        return 6
+    if has_quote and ch == quote:
+        return 7
+    return 0
+
+
+def _csv_after_quote_action(ch: c_int64, delim: c_int64, strict: bool) -> int:
+    if ch == delim:
+        return 4
+    if csv_is_ws(ch):
+        return 5
+    if strict:
+        return 8
+    return 9
+
+
+def _csv_step_action(
+    state: int,
+    ch: c_int64,
+    is_dq: bool,
+    delim: c_int64,
+    quote: c_int64,
+    escape: c_int64,
+    has_quote: bool,
+    has_escape: bool,
+    quote_enabled: bool,
+    esc_without_quote: bool,
+    skipinitialspace: bool,
+    strict: bool,
+) -> int:
+    return match state:
+        0: _csv_start_action(ch, delim, quote, escape, has_quote, has_escape, quote_enabled, skipinitialspace)
+        1: _csv_in_field_action(ch, delim, escape, has_escape, esc_without_quote)
+        2: _csv_quoted_action(ch, is_dq, quote, escape, has_quote, has_escape)
+        3: _csv_after_quote_action(ch, delim, strict)
+        _: 10
+
+
+def _is_doublequote_at(
+    line_bytes: List[c_int64],
+    idx: int,
+    quote: c_int64,
+    has_quote: bool,
+    doublequote: bool,
+) -> bool:
+    if not has_quote or not doublequote:
+        return False
+    if line_bytes[idx] != quote:
+        return False
+    if idx + 1 >= len(line_bytes):
+        return False
+    return line_bytes[idx + 1] == quote
 
 
 def csv_parse_row(
@@ -112,12 +212,8 @@ def csv_parse_row(
     none_val: c_int64 = 0 - 1
     has_quote: bool = quote != none_val
     has_escape: bool = escape != none_val
-    quote_enabled: bool = match quoting:
-        3: False
-        _: True
-    esc_without_quote: bool = match quoting:
-        3: True
-        _: not has_quote
+    quote_enabled: bool = _quote_enabled(quoting)
+    esc_without_quote: bool = _esc_without_quote(quoting, has_quote)
 
     len_row: int = len(line_bytes)
     row_len_i64: c_int64 = _list_len_i64(line_bytes)
@@ -137,95 +233,60 @@ def csv_parse_row(
     cur_start: int = 0
     cur_len: c_int64 = 0
     idx: int = 0
-    fj: int = 0
 
     while idx < len_row:
         ch: c_int64 = line_bytes[idx]
-        do_flush: bool = False
-        step: int = 1
-        match state:
-            0:
-                cur_start = len(cur)
-                cur_len = 0
-                if skipinitialspace and csv_is_ws(ch):
-                    idx = idx + 1
-                    continue
-                if has_quote and ch == quote:
-                    match quoting:
-                        3:
-                            if has_escape and ch == escape:
-                                prev_state = 1
-                                state = 4
-                            elif ch == delim:
-                                do_flush = True
-                            else:
-                                cur.append(ch)
-                                cur_len = cur_len + 1
-                                state = 1
-                                prev_state = 1
-                        _:
-                            if quote_enabled:
-                                state = 2
-                                prev_state = 2
-                elif has_escape and ch == escape:
-                    prev_state = 1
-                    state = 4
-                elif ch == delim:
-                    do_flush = True
-                else:
-                    cur.append(ch)
-                    cur_len = cur_len + 1
-                    state = 1
-                    prev_state = 1
-            1:
-                is_esc_in_field: bool = False
-                if has_escape and ch == escape:
-                    is_esc_in_field = esc_without_quote
-                if is_esc_in_field:
-                    prev_state = 1
-                    state = 4
-                elif ch == delim:
-                    do_flush = True
-                else:
-                    cur.append(ch)
-                    cur_len = cur_len + 1
-            2:
-                if has_escape and ch == escape:
-                    prev_state = 2
-                    state = 4
-                else:
-                    is_dq: bool = False
-                    if has_quote and ch == quote:
-                        if doublequote and idx + 1 < len_row:
-                            if line_bytes[idx + 1] == quote:
-                                is_dq = True
-                    if is_dq:
-                        cur.append(quote)
-                        cur_len += 1
-                        step = 2
-                    elif has_quote and ch == quote:
-                        state = 3
-                    else:
-                        cur.append(ch)
-                        cur_len = cur_len + 1
-            3:
-                if ch == delim:
-                    do_flush = True
-                elif csv_is_ws(ch):
-                    step = 1
-                else:
-                    if strict:
-                        return _err_result(2, quote)
-                    return _err_result(3, ch)
-            _:
-                # ESCAPE state
-                cur.append(ch)
-                cur_len = cur_len + 1
-                state = prev_state
-
-        if do_flush:
+        if state == 0:
+            cur_start = len(cur)
+            cur_len = 0
+        is_dq: bool = _is_doublequote_at(line_bytes, idx, quote, has_quote, doublequote)
+        action: int = _csv_step_action(
+            state,
+            ch,
+            is_dq,
+            delim,
+            quote,
+            escape,
+            has_quote,
+            has_escape,
+            quote_enabled,
+            esc_without_quote,
+            skipinitialspace,
+            strict,
+        )
+        if action == 8:
+            return _err_result(2, quote)
+        if action == 9:
+            return _err_result(3, ch)
+        if action == 5:
+            idx = idx + 1
+            continue
+        if action == 0:
+            cur.append(ch)
+            cur_len = cur_len + 1
+        if action == 1:
+            cur.append(ch)
+            cur_len = cur_len + 1
+            state = 1
+            prev_state = 1
+        if action == 2:
+            state = 2
+            prev_state = 2
+        if action == 3:
+            prev_state = state
+            state = 4
+        if action == 6:
+            cur.append(quote)
+            cur_len = cur_len + 1
+        if action == 7:
+            state = 3
+        if action == 10:
+            cur.append(ch)
+            cur_len = cur_len + 1
+            state = prev_state
+        if action == 4:
             out.append(cur_len)
-            fj = cur_start
+            fj: int = cur_start
             while fj < len(cur):
                 f_elem: c_int64 = cur[fj]
                 out.append(f_elem)
@@ -237,33 +298,27 @@ def csv_parse_row(
             state = 0
         if cur_len > field_limit:
             return _err_result(1, field_limit)
+        step: int = match action:
+            6: 2
+            _: 1
         idx = idx + step
 
-    end_err: c_int64 = match state:
-        2: 4
-        4: 5
-        _: 0
-    match end_err:
-        4:
-            if strict:
-                return _err_result(4, 0)
-            ends_with_esc: bool = False
-            if has_escape and len_row > 0:
-                if line_bytes[len_row - 1] == escape:
-                    ends_with_esc = True
-            if not ends_with_esc:
-                return _err_result(4, 0)
-        5:
-            return _err_result(5, 0)
-        _:
-            pass
+    end_err: c_int64 = _end_error_code(state)
+    if end_err == 5:
+        return _err_result(5, 0)
+    if end_err == 4:
+        if strict:
+            return _err_result(4, 0)
+        ends_with_esc: bool = has_escape and len_row > 0 and line_bytes[len_row - 1] == escape
+        if not ends_with_esc:
+            return _err_result(4, 0)
 
     out.append(cur_len)
-    fj = cur_start
-    while fj < len(cur):
-        tail_elem: c_int64 = cur[fj]
+    tj: int = cur_start
+    while tj < len(cur):
+        tail_elem: c_int64 = cur[tj]
         out.append(tail_elem)
-        fj = fj + 1
+        tj = tj + 1
     if cur_len > field_limit:
         return _err_result(1, field_limit)
     return out
@@ -329,11 +384,7 @@ def check_unclosed_quote_and_field_limit() -> bool:
     r3: List[c_int64] = csv_parse_row(
         [34, 97, 34, 98], 44, 34, 0 - 1, True, False, 0, True, 1024
     )
-    if len(r1) == 0:
-        return False
-    if len(r2) == 0:
-        return False
-    if len(r3) == 0:
+    if len(r1) == 0 or len(r2) == 0 or len(r3) == 0:
         return False
     return r1[0] == 4 and r2[0] == 1 and r3[0] == 2
 

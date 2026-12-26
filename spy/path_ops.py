@@ -22,6 +22,24 @@ def _is_dot(b: c_int64) -> bool:
         _: False
 
 
+def _is_bang(b: c_int64) -> bool:
+    return match b:
+        '!': True
+        _: False
+
+
+def _is_dash(b: c_int64) -> bool:
+    return match b:
+        '-': True
+        _: False
+
+
+def _is_rbracket(b: c_int64) -> bool:
+    return match b:
+        ']': True
+        _: False
+
+
 def _is_dot_seg(bs: List[c_int64], start: int, end_idx: int) -> bool:
     seg_len: int = end_idx - start
     return match seg_len:
@@ -79,11 +97,11 @@ def path_normalize(bs: List[c_int64]) -> List[c_int64]:
         re: int = raw_ends[idx]
         if _is_dotdot_seg(bs, rs, re):
             skip = skip + 1
-        else:
-            if skip > 0:
-                skip = skip - 1
-            else:
-                kept_rev.append(idx)
+            continue
+        if skip > 0:
+            skip = skip - 1
+            continue
+        kept_rev.append(idx)
     out: List[c_int64] = []
     wrote_any: bool = False
     if is_abs:
@@ -120,24 +138,17 @@ def path_join(a: List[c_int64], b: List[c_int64]) -> List[c_int64]:
     na: int = len(a)
     nb: int = len(b)
     out: List[c_int64] = []
-    if nb > 0:
-        if _is_slash(b[0]):
-            j: int = 0
-            while j < nb:
-                out.append(b[j])
-                j = j + 1
-            return out
+    if nb > 0 and _is_slash(b[0]):
+        for x in b:
+            out.append(x)
+        return out
     if na == 0:
-        j2: int = 0
-        while j2 < nb:
-            out.append(b[j2])
-            j2 = j2 + 1
+        for x2 in b:
+            out.append(x2)
         return out
     if nb == 0:
-        i0: int = 0
-        while i0 < na:
-            out.append(a[i0])
-            i0 = i0 + 1
+        for x0 in a:
+            out.append(x0)
         return out
     end_a: int = na
     while end_a > 1 and _is_slash(a[end_a - 1]):
@@ -148,10 +159,8 @@ def path_join(a: List[c_int64], b: List[c_int64]) -> List[c_int64]:
         i = i + 1
     if not _is_slash(out[len(out) - 1]):
         out.append(47)
-    j3: int = 0
-    while j3 < nb:
-        out.append(b[j3])
-        j3 = j3 + 1
+    for x3 in b:
+        out.append(x3)
     return out
 
 
@@ -225,24 +234,14 @@ def _find_class_end_plus1(pattern: List[c_int64], start: int) -> int:
     j: int = start + 1
     if j >= plen:
         return 0
-    p_bang: c_int64 = pattern[j]
-    skip_bang: int = match p_bang:
-        '!': 1
-        _: 0
-    j = j + skip_bang
-    if j < plen:
-        p_close: c_int64 = pattern[j]
-        skip_close: int = match p_close:
-            ']': 1
-            _: 0
-        j = j + skip_close
+    if _is_bang(pattern[j]):
+        j = j + 1
+    if j < plen and _is_rbracket(pattern[j]):
+        j = j + 1
     while j < plen:
-        p_cur: c_int64 = pattern[j]
-        match p_cur:
-            ']':
-                return j + 1
-            _:
-                j = j + 1
+        if _is_rbracket(pattern[j]):
+            return j + 1
+        j = j + 1
     return 0
 
 
@@ -252,36 +251,102 @@ def _match_char_class(
     negated: bool = False
     j: int = start + 1
     if j < close_idx:
-        p_neg: c_int64 = pattern[j]
-        negated = match p_neg:
-            '!': True
-            _: False
+        negated = _is_bang(pattern[j])
         if negated:
             j = j + 1
     matched: bool = False
     while j < close_idx:
         c1: c_int64 = pattern[j]
-        if j + 2 < close_idx:
-            p_dash: c_int64 = pattern[j + 1]
-            is_range: bool = match p_dash:
-                '-': True
-                _: False
-            if is_range:
-                c2: c_int64 = pattern[j + 2]
-                if ch >= c1 and ch <= c2:
-                    matched = True
-                j = j + 3
-            else:
-                if ch == c1:
-                    matched = True
-                j = j + 1
-        else:
-            if ch == c1:
+        if j + 2 < close_idx and _is_dash(pattern[j + 1]):
+            c2: c_int64 = pattern[j + 2]
+            if ch >= c1 and ch <= c2:
                 matched = True
-            j = j + 1
+            j = j + 3
+            continue
+        if ch == c1:
+            matched = True
+        j = j + 1
     if negated:
         return not matched
     return matched
+
+
+def _glob_kind(pb: c_int64) -> int:
+    return match pb:
+        '*': 1
+        '?': 2
+        '[': 3
+        _: 0
+
+
+def _glob_step_star(prev: List[bool], tlen: int) -> List[bool]:
+    curr: List[bool] = [prev[0]]
+    tj: int = 1
+    while tj <= tlen:
+        curr.append(prev[tj] or curr[tj - 1])
+        tj = tj + 1
+    return curr
+
+
+def _glob_step_any(prev: List[bool], tlen: int) -> List[bool]:
+    curr: List[bool] = [False]
+    tj: int = 1
+    while tj <= tlen:
+        curr.append(prev[tj - 1])
+        tj = tj + 1
+    return curr
+
+
+def _glob_step_class(
+    prev: List[bool],
+    pattern: List[c_int64],
+    pi: int,
+    close_idx: int,
+    text: List[c_int64],
+    tlen: int,
+) -> List[bool]:
+    curr: List[bool] = [False]
+    tj: int = 1
+    while tj <= tlen:
+        pv: bool = prev[tj - 1]
+        hit: bool = False
+        if pv:
+            hit = _match_char_class(pattern, pi, close_idx, text[tj - 1])
+        curr.append(hit)
+        tj = tj + 1
+    return curr
+
+
+def _glob_step_lit(
+    prev: List[bool], pb: c_int64, text: List[c_int64], tlen: int
+) -> List[bool]:
+    curr: List[bool] = [False]
+    tj: int = 1
+    while tj <= tlen:
+        pv: bool = prev[tj - 1]
+        hit: bool = False
+        if pv:
+            hit = text[tj - 1] == pb
+        curr.append(hit)
+        tj = tj + 1
+    return curr
+
+
+def _glob_step(
+    prev: List[bool],
+    pb_kind: int,
+    pb: c_int64,
+    pattern: List[c_int64],
+    pi: int,
+    close_p1: int,
+    text: List[c_int64],
+    tlen: int,
+) -> List[bool]:
+    return match pb_kind:
+        1: _glob_step_star(prev, tlen)
+        2: _glob_step_any(prev, tlen)
+        3: _glob_step_class(prev, pattern, pi, close_p1 - 1, text, tlen)
+        _: _glob_step_lit(prev, pb, text, tlen)
 
 
 def glob_match(pattern: List[c_int64], text: List[c_int64]) -> bool:
@@ -289,7 +354,6 @@ def glob_match(pattern: List[c_int64], text: List[c_int64]) -> bool:
         len(pattern) >= 0 and len(text) >= 0
     plen: int = len(pattern)
     tlen: int = len(text)
-    eq_b = (a, b) -> a == b
     prev: List[bool] = [True]
     ti: int = 0
     while ti < tlen:
@@ -298,64 +362,18 @@ def glob_match(pattern: List[c_int64], text: List[c_int64]) -> bool:
     pi: int = 0
     while pi < plen:
         pb: c_int64 = pattern[pi]
-        curr: List[bool] = []
-        pb_kind: int = match pb:
-            '*': 1
-            '?': 2
-            '[': 3
-            _: 0
-        match pb_kind:
-            1:
-                p0: bool = prev[0]
-                curr.append(p0)
-                tj: int = 1
-                while tj <= tlen:
-                    pv: bool = prev[tj]
-                    cv: bool = curr[tj - 1]
-                    if pv:
-                        curr.append(True)
-                    else:
-                        curr.append(cv)
-                    tj = tj + 1
-                pi = pi + 1
-            2:
-                curr.append(False)
-                tj2: int = 1
-                while tj2 <= tlen:
-                    pv2: bool = prev[tj2 - 1]
-                    curr.append(pv2)
-                    tj2 = tj2 + 1
-                pi = pi + 1
-            _:
-                close_p1: int = match pb_kind:
-                    3: _find_class_end_plus1(pattern, pi)
-                    _: 0
-                if close_p1 > 0:
-                    close_idx: int = close_p1 - 1
-                    curr.append(False)
-                    tj3: int = 1
-                    while tj3 <= tlen:
-                        pv3: bool = prev[tj3 - 1]
-                        if pv3:
-                            curr.append(
-                                _match_char_class(pattern, pi, close_idx, text[tj3 - 1])
-                            )
-                        else:
-                            curr.append(False)
-                        tj3 = tj3 + 1
-                    pi = close_p1
-                else:
-                    curr.append(False)
-                    tj4: int = 1
-                    while tj4 <= tlen:
-                        pv4: bool = prev[tj4 - 1]
-                        if pv4:
-                            curr.append(eq_b(text[tj4 - 1], pb))
-                        else:
-                            curr.append(False)
-                        tj4 = tj4 + 1
-                    pi = pi + 1
-        prev = curr
+        pb_kind: int = _glob_kind(pb)
+        close_p1: int = 0
+        eff_kind: int = pb_kind
+        if pb_kind == 3:
+            close_p1 = _find_class_end_plus1(pattern, pi)
+            if close_p1 == 0:
+                eff_kind = 0
+        prev = _glob_step(prev, eff_kind, pb, pattern, pi, close_p1, text, tlen)
+        step: int = 1
+        if eff_kind == 3:
+            step = close_p1 - pi
+        pi = pi + step
     return prev[tlen]
 
 
@@ -396,11 +414,7 @@ def check_path_normalize_cases() -> bool:
     )
     # "" -> "."
     c6: bool = _bytes_eq(path_normalize([]), [46])
-    if not c1 or not c2 or not c3:
-        return False
-    if not c4 or not c5 or not c6:
-        return False
-    return True
+    return c1 and c2 and c3 and c4 and c5 and c6
 
 
 def check_path_join_cases() -> bool:
@@ -414,11 +428,7 @@ def check_path_join_cases() -> bool:
     c4: bool = _bytes_eq(path_join([47], [97]), [47, 97])
     # "" + "b" -> "b"
     c5: bool = _bytes_eq(path_join([], [98]), [98])
-    if not c1 or not c2 or not c3:
-        return False
-    if not c4 or not c5:
-        return False
-    return True
+    return c1 and c2 and c3 and c4 and c5
 
 
 def check_path_parent_basename_cases() -> bool:
@@ -436,11 +446,7 @@ def check_path_parent_basename_cases() -> bool:
     c6: bool = _bytes_eq(path_basename([47]), [])
     # basename("a") -> "a"
     c7: bool = _bytes_eq(path_basename([97]), [97])
-    if not c1 or not c2 or not c3 or not c4:
-        return False
-    if not c5 or not c6 or not c7:
-        return False
-    return True
+    return c1 and c2 and c3 and c4 and c5 and c6 and c7
 
 
 def check_glob_match_cases() -> bool:
@@ -471,11 +477,7 @@ def check_glob_match_cases() -> bool:
     # "[!a]b" matches "cb", not "ab"
     c7: bool = glob_match([91, 33, 97, 93, 98], [99, 98])
     c8: bool = not glob_match([91, 33, 97, 93, 98], [97, 98])
-    if not c1 or not c2 or not c3 or not c4:
-        return False
-    if not c5 or not c6 or not c7 or not c8:
-        return False
-    return True
+    return c1 and c2 and c3 and c4 and c5 and c6 and c7 and c8
 
 
 @lemma

@@ -9,16 +9,18 @@ NonNeg = Annotated[int, x -> x >= 0]
 PosStep = Annotated[int, s -> s > 0]
 
 
+def _sign_tag(step: c_int64) -> int:
+    if step > 0:
+        return 1
+    if step < 0:
+        return 2
+    return 0
+
+
 def range_len(start: c_int64, stop: c_int64, step: c_int64) -> c_int64:
     zero: c_int64 = 0
     one: c_int64 = 1
-    dir_tag: c_int64 = 0
-    if step > zero:
-        dir_tag = 1
-    else:
-        if step < zero:
-            dir_tag = 2
-    return match dir_tag:
+    return match _sign_tag(step):
         1: (stop - start - one) // step + one if start < stop else zero
         2: (start - stop - one) // (-step) + one if start > stop else zero
         _: zero
@@ -29,30 +31,35 @@ def range_at(start: c_int64, step: c_int64, idx: c_int64) -> c_int64:
     return r
 
 
-def slice_clamp_start(length: c_int64, start: c_int64, step: c_int64) -> c_int64:
+def _clamp_fwd(x: c_int64, length: c_int64) -> c_int64:
+    zero: c_int64 = 0
+    if x < zero:
+        return zero
+    if x > length:
+        return length
+    return x
+
+
+def _clamp_rev(x: c_int64, length: c_int64) -> c_int64:
     zero: c_int64 = 0
     one: c_int64 = 1
     neg1: c_int64 = zero - one
-    step_dir: int = 0 if step >= zero else 1
-    s: c_int64 = start
-    if s < zero:
-        s = s + length
-    return match step_dir:
-        0: zero if s < zero else (length if s > length else s)
-        _: neg1 if s < neg1 else (length - one if s >= length else s)
+    hi: c_int64 = length - one
+    if x < neg1:
+        return neg1
+    if x >= length:
+        return hi
+    return x
+
+
+def slice_clamp_start(length: c_int64, start: c_int64, step: c_int64) -> c_int64:
+    s: c_int64 = start + length if start < 0 else start
+    return _clamp_fwd(s, length) if step >= 0 else _clamp_rev(s, length)
 
 
 def slice_clamp_stop(length: c_int64, stop: c_int64, step: c_int64) -> c_int64:
-    zero: c_int64 = 0
-    one: c_int64 = 1
-    neg1: c_int64 = zero - one
-    step_dir: int = 0 if step >= zero else 1
-    e: c_int64 = stop
-    if e < zero:
-        e = e + length
-    return match step_dir:
-        0: zero if e < zero else (length if e > length else e)
-        _: neg1 if e < neg1 else (length - one if e >= length else e)
+    e: c_int64 = stop + length if stop < 0 else stop
+    return _clamp_fwd(e, length) if step >= 0 else _clamp_rev(e, length)
 
 
 def slice_len(length: c_int64, start: c_int64, stop: c_int64, step: c_int64) -> c_int64:
@@ -137,46 +144,27 @@ def reverse_i64(xs: List[c_int64]) -> List[c_int64]:
 
 
 def all_bool(xs: List[bool]) -> bool:
-    i: int = 0
-    while i < len(xs):
-        flag: bool = xs[i]
+    for flag in xs:
         if not flag:
             return False
-        i = i + 1
     return True
 
 
 def any_bool(xs: List[bool]) -> bool:
-    i: int = 0
-    while i < len(xs):
-        flag: bool = xs[i]
+    for flag in xs:
         if flag:
             return True
-        i = i + 1
     return False
 
 
 def map_add_i64(xs: List[c_int64], delta: c_int64) -> List[c_int64]:
-    add_fn = (v, d) -> v + d
-    out: List[c_int64] = []
-    i: int = 0
-    while i < len(xs):
-        v: c_int64 = xs[i]
-        out.append(add_fn(v, delta))
-        i = i + 1
-    return out
+    add_fn = v -> v + delta
+    return [add_fn(v) for v in xs]
 
 
 def filter_gt_i64(xs: List[c_int64], threshold: c_int64) -> List[c_int64]:
-    pred = (v, t) -> v > t
-    out: List[c_int64] = []
-    i: int = 0
-    while i < len(xs):
-        v: c_int64 = xs[i]
-        if pred(v, threshold):
-            out.append(v)
-        i = i + 1
-    return out
+    pred = v -> v > threshold
+    return [v for v in xs if pred(v)]
 
 
 # ── Lean 4 verification lemmas ──────────────────────────────────

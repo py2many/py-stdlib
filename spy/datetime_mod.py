@@ -34,23 +34,16 @@ def days_in_month(year: Year, month: Month) -> int:
 
 
 def is_valid_date(year: int, month: int, day: int) -> bool:
-    if year < 1:
+    if year < 1 or year > 9999:
         return False
     else:
-        if year > 9999:
+        if month < 1 or month > 12:
             return False
         else:
-            if month < 1:
+            if day < 1:
                 return False
             else:
-                if month > 12:
-                    return False
-                else:
-                    if day < 1:
-                        return False
-                    else:
-                        dim: int = days_in_month(year, month)
-                        return day <= dim
+                return day <= days_in_month(year, month)
 
 
 def is_valid_time(hour: int, minute: int, second: int, microsecond: int) -> bool:

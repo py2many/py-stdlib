@@ -30,18 +30,13 @@ pub fn lcg_step_pm(state: i32) -> i32 {
     let a: i32 = 48271;
     let q: i32 = 44488;
     let r: i32 = 3399;
-    let mut s: i32 = (state % m);
-    if s <= 0 {
-        s = 1;
-    }
+    let rem: i32 = (state % m);
+    let s: i32 = if rem <= 0 { 1 } else { rem };
     let hi: i32 = (s / q);
     let lo: i32 = (s % q);
     let p: i32 = (a * lo);
     let t: i32 = (r * hi);
-    if p > t {
-        return (p - t);
-    }
-    return ((m - t) + p);
+    return if p > t { (p - t) } else { ((m - t) + p) };
 }
 
 pub fn bounded_rand(raw: i32, span: i32) -> i32 {

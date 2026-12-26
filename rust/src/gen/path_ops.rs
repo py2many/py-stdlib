@@ -41,6 +41,27 @@ pub fn _is_dot(b: i64) -> bool {
     };
 }
 
+pub fn _is_bang(b: i64) -> bool {
+    return match b {
+        33 => true,
+        _ => false,
+    };
+}
+
+pub fn _is_dash(b: i64) -> bool {
+    return match b {
+        45 => true,
+        _ => false,
+    };
+}
+
+pub fn _is_rbracket(b: i64) -> bool {
+    return match b {
+        93 => true,
+        _ => false,
+    };
+}
+
 pub fn _is_dot_seg(bs: &Vec<i64>, start: i32, end_idx: i32) -> bool {
     let seg_len: i32 = (end_idx - start);
     return match seg_len {
@@ -102,13 +123,13 @@ pub fn path_normalize(bs: &Vec<i64>) -> Vec<i64> {
         let re: i32 = raw_ends[idx as usize];
         if _is_dotdot_seg(bs, rs, re) {
             skip += 1;
-        } else {
-            if skip > 0 {
-                skip -= 1;
-            } else {
-                kept_rev.push(idx);
-            }
+            continue;
         }
+        if skip > 0 {
+            skip -= 1;
+            continue;
+        }
+        kept_rev.push(idx);
     }
     let mut out: Vec<i64> = vec![];
     let mut wrote_any: bool = false;
@@ -151,29 +172,21 @@ pub fn path_join(a: &Vec<i64>, b: &Vec<i64>) -> Vec<i64> {
     let na: i32 = a.len() as i32;
     let nb: i32 = b.len() as i32;
     let mut out: Vec<i64> = vec![];
-    if nb > 0 {
-        if _is_slash(b[0 as usize]) {
-            let mut j: i32 = 0;
-            while j < nb {
-                out.push(b[j as usize]);
-                j += 1;
-            }
-            return out;
+    if nb > 0 && _is_slash(b[0 as usize]) {
+        for x in b {
+            out.push(*x);
         }
+        return out;
     }
     if na == 0 {
-        let mut j2: i32 = 0;
-        while j2 < nb {
-            out.push(b[j2 as usize]);
-            j2 += 1;
+        for x2 in b {
+            out.push(*x2);
         }
         return out;
     }
     if nb == 0 {
-        let mut i0: i32 = 0;
-        while i0 < na {
-            out.push(a[i0 as usize]);
-            i0 += 1;
+        for x0 in a {
+            out.push(*x0);
         }
         return out;
     }
@@ -189,10 +202,8 @@ pub fn path_join(a: &Vec<i64>, b: &Vec<i64>) -> Vec<i64> {
     if !(_is_slash(out[((out.len() as i32 as i32) - 1) as usize])) {
         out.push(47);
     }
-    let mut j3: i32 = 0;
-    while j3 < nb {
-        out.push(b[j3 as usize]);
-        j3 += 1;
+    for x3 in b {
+        out.push(*x3);
     }
     return out;
 }
@@ -279,27 +290,17 @@ pub fn _find_class_end_plus1(pattern: &Vec<i64>, start: i32) -> i32 {
     if j >= plen {
         return 0;
     }
-    let p_bang: i64 = pattern[j as usize];
-    let skip_bang: i32 = match p_bang {
-        33 => 1,
-        _ => 0,
-    };
-    j += skip_bang;
-    if j < plen {
-        let p_close: i64 = pattern[j as usize];
-        let skip_close: i32 = match p_close {
-            93 => 1,
-            _ => 0,
-        };
-        j += skip_close;
+    if _is_bang(pattern[j as usize]) {
+        j += 1;
+    }
+    if j < plen && _is_rbracket(pattern[j as usize]) {
+        j += 1;
     }
     while j < plen {
-        let p_cur: i64 = pattern[j as usize];
-        if p_cur == (93 as i64) {
+        if _is_rbracket(pattern[j as usize]) {
             return (j + 1);
-        } else {
-            j += 1;
         }
+        j += 1;
     }
     return 0;
 }
@@ -308,11 +309,7 @@ pub fn _match_char_class(pattern: &Vec<i64>, start: i32, close_idx: i32, ch: i64
     let mut negated: bool = false;
     let mut j: i32 = (start + 1);
     if j < close_idx {
-        let p_neg: i64 = pattern[j as usize];
-        negated = match p_neg {
-            33 => true,
-            _ => false,
-        };
+        negated = _is_bang(pattern[j as usize]);
         if negated {
             j += 1;
         }
@@ -320,30 +317,18 @@ pub fn _match_char_class(pattern: &Vec<i64>, start: i32, close_idx: i32, ch: i64
     let mut matched: bool = false;
     while j < close_idx {
         let c1: i64 = pattern[j as usize];
-        if (j + 2) < close_idx {
-            let p_dash: i64 = pattern[(j + 1) as usize];
-            let is_range: bool = match p_dash {
-                45 => true,
-                _ => false,
-            };
-            if is_range {
-                let c2: i64 = pattern[(j + 2) as usize];
-                if ch >= c1 && ch <= c2 {
-                    matched = true;
-                }
-                j = (j + 3);
-            } else {
-                if ch == c1 {
-                    matched = true;
-                }
-                j = (j + 1);
-            }
-        } else {
-            if ch == c1 {
+        if (j + 2) < close_idx && _is_dash(pattern[(j + 1) as usize]) {
+            let c2: i64 = pattern[(j + 2) as usize];
+            if ch >= c1 && ch <= c2 {
                 matched = true;
             }
-            j += 1;
+            j += 3;
+            continue;
         }
+        if ch == c1 {
+            matched = true;
+        }
+        j += 1;
     }
     if negated {
         return !(matched);
@@ -351,10 +336,93 @@ pub fn _match_char_class(pattern: &Vec<i64>, start: i32, close_idx: i32, ch: i64
     return matched;
 }
 
+pub fn _glob_kind(pb: i64) -> i32 {
+    return match pb {
+        42 => 1,
+        63 => 2,
+        91 => 3,
+        _ => 0,
+    };
+}
+
+pub fn _glob_step_star(prev: &Vec<bool>, tlen: i32) -> Vec<bool> {
+    let mut curr: Vec<bool> = vec![prev[0 as usize]];
+    let mut tj: i32 = 1;
+    while tj <= tlen {
+        curr.push(prev[tj as usize] || curr[(tj - 1) as usize]);
+        tj += 1;
+    }
+    return curr;
+}
+
+pub fn _glob_step_any(prev: &Vec<bool>, tlen: i32) -> Vec<bool> {
+    let mut curr: Vec<bool> = vec![false];
+    let mut tj: i32 = 1;
+    while tj <= tlen {
+        curr.push(prev[(tj - 1) as usize]);
+        tj += 1;
+    }
+    return curr;
+}
+
+pub fn _glob_step_class(
+    prev: &Vec<bool>,
+    pattern: &Vec<i64>,
+    pi: i32,
+    close_idx: i32,
+    text: &Vec<i64>,
+    tlen: i32,
+) -> Vec<bool> {
+    let mut curr: Vec<bool> = vec![false];
+    let mut tj: i32 = 1;
+    while tj <= tlen {
+        let pv: bool = prev[(tj - 1) as usize];
+        let mut hit: bool = false;
+        if pv {
+            hit = _match_char_class(pattern, pi, close_idx, text[(tj - 1) as usize]);
+        }
+        curr.push(hit);
+        tj += 1;
+    }
+    return curr;
+}
+
+pub fn _glob_step_lit(prev: &Vec<bool>, pb: i64, text: &Vec<i64>, tlen: i32) -> Vec<bool> {
+    let mut curr: Vec<bool> = vec![false];
+    let mut tj: i32 = 1;
+    while tj <= tlen {
+        let pv: bool = prev[(tj - 1) as usize];
+        let mut hit: bool = false;
+        if pv {
+            hit = text[(tj - 1) as usize] == pb;
+        }
+        curr.push(hit);
+        tj += 1;
+    }
+    return curr;
+}
+
+pub fn _glob_step(
+    prev: &Vec<bool>,
+    pb_kind: i32,
+    pb: i64,
+    pattern: &Vec<i64>,
+    pi: i32,
+    close_p1: i32,
+    text: &Vec<i64>,
+    tlen: i32,
+) -> Vec<bool> {
+    return match pb_kind {
+        1 => _glob_step_star(prev, tlen),
+        2 => _glob_step_any(prev, tlen),
+        3 => _glob_step_class(prev, pattern, pi, (close_p1 - 1), text, tlen),
+        _ => _glob_step_lit(prev, pb, text, tlen),
+    };
+}
+
 pub fn glob_match(pattern: &Vec<i64>, text: &Vec<i64>) -> bool {
     let plen: i32 = pattern.len() as i32;
     let tlen: i32 = text.len() as i32;
-    let eq_b = |a, b| a == b;
     let mut prev: Vec<bool> = vec![true];
     let mut ti: i32 = 0;
     while ti < tlen {
@@ -364,79 +432,21 @@ pub fn glob_match(pattern: &Vec<i64>, text: &Vec<i64>) -> bool {
     let mut pi: i32 = 0;
     while pi < plen {
         let pb: i64 = pattern[pi as usize];
-        let mut curr: Vec<bool> = vec![];
-        let pb_kind: i32 = match pb {
-            42 => 1,
-            63 => 2,
-            91 => 3,
-            _ => 0,
-        };
-        if pb_kind == 1 {
-            let p0: bool = prev[0 as usize];
-            curr.push(p0);
-            let mut tj: i32 = 1;
-            while tj <= tlen {
-                let pv: bool = prev[tj as usize];
-                let cv: bool = curr[(tj - 1) as usize];
-                if pv {
-                    curr.push(true);
-                } else {
-                    curr.push(cv);
-                }
-                tj += 1;
-            }
-            pi += 1;
-        } else {
-            if pb_kind == 2 {
-                curr.push(false);
-                let mut tj2: i32 = 1;
-                while tj2 <= tlen {
-                    let pv2: bool = prev[(tj2 - 1) as usize];
-                    curr.push(pv2);
-                    tj2 += 1;
-                }
-                pi += 1;
-            } else {
-                let close_p1: i32 = match pb_kind {
-                    3 => _find_class_end_plus1(pattern, pi),
-                    _ => 0,
-                };
-                if close_p1 > 0 {
-                    let close_idx: i32 = (close_p1 - 1);
-                    curr.push(false);
-                    let mut tj3: i32 = 1;
-                    while tj3 <= tlen {
-                        let pv3: bool = prev[(tj3 - 1) as usize];
-                        if pv3 {
-                            curr.push(_match_char_class(
-                                pattern,
-                                pi,
-                                close_idx,
-                                text[(tj3 - 1) as usize],
-                            ));
-                        } else {
-                            curr.push(false);
-                        }
-                        tj3 += 1;
-                    }
-                    pi = close_p1;
-                } else {
-                    curr.push(false);
-                    let mut tj4: i32 = 1;
-                    while tj4 <= tlen {
-                        let pv4: bool = prev[(tj4 - 1) as usize];
-                        if pv4 {
-                            curr.push(eq_b(text[(tj4 - 1) as usize], pb));
-                        } else {
-                            curr.push(false);
-                        }
-                        tj4 += 1;
-                    }
-                    pi += 1;
-                }
+        let pb_kind: i32 = _glob_kind(pb);
+        let mut close_p1: i32 = 0;
+        let mut eff_kind: i32 = pb_kind;
+        if pb_kind == 3 {
+            close_p1 = _find_class_end_plus1(pattern, pi);
+            if close_p1 == 0 {
+                eff_kind = 0;
             }
         }
-        prev = curr;
+        prev = _glob_step(&prev, eff_kind, pb, pattern, pi, close_p1, text, tlen);
+        let mut step: i32 = 1;
+        if eff_kind == 3 {
+            step = (close_p1 - pi);
+        }
+        pi += step;
     }
     return prev[tlen as usize];
 }
@@ -472,13 +482,7 @@ pub fn check_path_normalize_cases() -> bool {
         &vec![46, 46, 47, 98],
     );
     let c6: bool = _bytes_eq(&path_normalize(&vec![]), &vec![46]);
-    if !(c1) || !(c2) || !(c3) {
-        return false;
-    }
-    if !(c4) || !(c5) || !(c6) {
-        return false;
-    }
-    return true;
+    return c1 && c2 && c3 && c4 && c5 && c6;
 }
 
 pub fn check_path_join_cases() -> bool {
@@ -487,13 +491,7 @@ pub fn check_path_join_cases() -> bool {
     let c3: bool = _bytes_eq(&path_join(&vec![47, 97], &vec![47, 98]), &vec![47, 98]);
     let c4: bool = _bytes_eq(&path_join(&vec![47], &vec![97]), &vec![47, 97]);
     let c5: bool = _bytes_eq(&path_join(&vec![], &vec![98]), &vec![98]);
-    if !(c1) || !(c2) || !(c3) {
-        return false;
-    }
-    if !(c4) || !(c5) {
-        return false;
-    }
-    return true;
+    return c1 && c2 && c3 && c4 && c5;
 }
 
 pub fn check_path_parent_basename_cases() -> bool {
@@ -504,13 +502,7 @@ pub fn check_path_parent_basename_cases() -> bool {
     let c5: bool = _bytes_eq(&path_basename(&vec![47, 97, 47, 98, 47]), &vec![98]);
     let c6: bool = _bytes_eq(&path_basename(&vec![47]), &vec![]);
     let c7: bool = _bytes_eq(&path_basename(&vec![97]), &vec![97]);
-    if !(c1) || !(c2) || !(c3) || !(c4) {
-        return false;
-    }
-    if !(c5) || !(c6) || !(c7) {
-        return false;
-    }
-    return true;
+    return c1 && c2 && c3 && c4 && c5 && c6 && c7;
 }
 
 pub fn check_glob_match_cases() -> bool {
@@ -534,13 +526,7 @@ pub fn check_glob_match_cases() -> bool {
     ));
     let c7: bool = glob_match(&vec![91, 33, 97, 93, 98], &vec![99, 98]);
     let c8: bool = !(glob_match(&vec![91, 33, 97, 93, 98], &vec![97, 98]));
-    if !(c1) || !(c2) || !(c3) || !(c4) {
-        return false;
-    }
-    if !(c5) || !(c6) || !(c7) || !(c8) {
-        return false;
-    }
-    return true;
+    return c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8;
 }
 
 pub fn lemma_path_normalize() -> bool {

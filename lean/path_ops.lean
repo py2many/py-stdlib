@@ -22,6 +22,30 @@ def _is_dot (b : Int64) : Bool :=
       else
         return false)
 
+def _is_bang (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 33 then
+        return true
+      else
+        return false)
+
+def _is_dash (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 45 then
+        return true
+      else
+        return false)
+
+def _is_rbracket (b : Int64) : Bool :=
+  Id.run
+    (do
+      if h1 : b == 93 then
+        return true
+      else
+        return false)
+
 def _is_dot_seg (bs : List Int64) (start : Nat) (end_idx : Nat) : Bool :=
   Id.run
     (do
@@ -101,11 +125,11 @@ def path_normalize (bs : List Int64) (pre : (bs).length ≥ 0) : List Int64 :=
         let re : Nat := raw_ends[idx]!
         if h4 : (_is_dotdot_seg bs rs re) then
           skip := (skip + 1)
-        else
-          if h5 : skip > 0 then
-            skip := (skip - 1)
-          else
-            kept_rev := kept_rev ++ [idx]
+          continue
+        if h5 : skip > 0 then
+          skip := (skip - 1)
+          continue
+        kept_rev := kept_rev ++ [idx]
       let mut out : List Int64 := []
       let mut wrote_any : Bool := false
       if h6 : is_abs then
@@ -141,24 +165,17 @@ def path_join (a : List Int64) (b : List Int64) (pre : (a).length ≥ 0 ∧ (b).
       let na : Nat := (a).length
       let nb : Nat := (b).length
       let mut out : List Int64 := []
-      if h1 : nb > 0 then
-        if h2 : (_is_slash b[0]!) then
-          let mut j : Nat := 0
-          while j < nb do
-            out := out ++ [b[j]!]
-            j := (j + 1)
-          return out
-      if h3 : na == 0 then
-        let mut j2 : Nat := 0
-        while j2 < nb do
-          out := out ++ [b[j2]!]
-          j2 := (j2 + 1)
+      if h1 : (nb > 0 && (_is_slash b[0]!)) then
+        for x in b do
+          out := out ++ [x]
         return out
-      if h4 : nb == 0 then
-        let mut i0 : Nat := 0
-        while i0 < na do
-          out := out ++ [a[i0]!]
-          i0 := (i0 + 1)
+      if h2 : na == 0 then
+        for x2 in b do
+          out := out ++ [x2]
+        return out
+      if h3 : nb == 0 then
+        for x0 in a do
+          out := out ++ [x0]
         return out
       let mut end_a : Nat := na
       while (end_a > 1 && (_is_slash a[(end_a - 1)]!)) do
@@ -167,12 +184,10 @@ def path_join (a : List Int64) (b : List Int64) (pre : (a).length ≥ 0 ∧ (b).
       while i < end_a do
         out := out ++ [a[i]!]
         i := (i + 1)
-      if h5 : !((_is_slash out[((out).length - 1)]!)) then
+      if h4 : !((_is_slash out[((out).length - 1)]!)) then
         out := out ++ [47]
-      let mut j3 : Nat := 0
-      while j3 < nb do
-        out := out ++ [b[j3]!]
-        j3 := (j3 + 1)
+      for x3 in b do
+        out := out ++ [x3]
       return out)
 
 def path_parent (bs : List Int64) (pre : (bs).length ≥ 0) : List Int64 :=
@@ -244,19 +259,14 @@ def _find_class_end_plus1 (pattern : List Int64) (start : Nat) : Nat :=
       let mut j : Nat := (start + 1)
       if h1 : j ≥ plen then
         return 0
-      let p_bang : Int64 := pattern[j]!
-      let skip_bang : Nat := (if p_bang == 33 then 1 else 0)
-      j := (j + skip_bang)
-      if h2 : j < plen then
-        let p_close : Int64 := pattern[j]!
-        let skip_close : Nat := (if p_close == 93 then 1 else 0)
-        j := (j + skip_close)
+      if h2 : (_is_bang pattern[j]!) then
+        j := (j + 1)
+      if h3 : (j < plen && (_is_rbracket pattern[j]!)) then
+        j := (j + 1)
       while j < plen do
-        let p_cur : Int64 := pattern[j]!
-        if h3 : p_cur == 93 then
+        if h4 : (_is_rbracket pattern[j]!) then
           return (j + 1)
-        else
-          j := (j + 1)
+        j := (j + 1)
       return 0)
 
 def _match_char_class (pattern : List Int64) (start : Nat) (close_idx : Nat) (ch : Int64) : Bool :=
@@ -265,42 +275,108 @@ def _match_char_class (pattern : List Int64) (start : Nat) (close_idx : Nat) (ch
       let mut negated : Bool := false
       let mut j : Nat := (start + 1)
       if h1 : j < close_idx then
-        let p_neg : Int64 := pattern[j]!
-        if h2 : p_neg == 33 then
-          negated := true
-        else
-          negated := false
-        if h3 : negated then
+        negated := (_is_bang pattern[j]!)
+        if h2 : negated then
           j := (j + 1)
       let mut matched : Bool := false
       while j < close_idx do
         let c1 : Int64 := pattern[j]!
-        if h4 : (j + 2) < close_idx then
-          let p_dash : Int64 := pattern[(j + 1)]!
-          let is_range : Bool := (if p_dash == 45 then true else false)
-          if h5 : is_range then
-            let c2 : Int64 := pattern[(j + 2)]!
-            if h6 : (ch ≥ c1 && ch ≤ c2) then
-              matched := true
-            j := (j + 3)
-          else
-            if h7 : ch == c1 then
-              matched := true
-            j := (j + 1)
-        else
-          if h8 : ch == c1 then
+        if h3 : ((j + 2) < close_idx && (_is_dash pattern[(j + 1)]!)) then
+          let c2 : Int64 := pattern[(j + 2)]!
+          if h4 : (ch ≥ c1 && ch ≤ c2) then
             matched := true
-          j := (j + 1)
-      if h9 : negated then
+          j := (j + 3)
+          continue
+        if h5 : ch == c1 then
+          matched := true
+        j := (j + 1)
+      if h6 : negated then
         return !(matched)
       return matched)
+
+def _glob_kind (pb : Int64) : Nat :=
+  Id.run
+    (do
+      if h1 : pb == 42 then
+        return 1
+      else
+        if h2 : pb == 63 then
+          return 2
+        else
+          if h3 : pb == 91 then
+            return 3
+          else
+            return 0)
+
+def _glob_step_star (prev : List Bool) (tlen : Nat) : List Bool :=
+  Id.run
+    (do
+      let mut curr : List Bool := [prev[0]!]
+      let mut tj : Nat := 1
+      while tj ≤ tlen do
+        curr := curr ++ [(prev[tj]! || curr[(tj - 1)]!)]
+        tj := (tj + 1)
+      return curr)
+
+def _glob_step_any (prev : List Bool) (tlen : Nat) : List Bool :=
+  Id.run
+    (do
+      let mut curr : List Bool := [false]
+      let mut tj : Nat := 1
+      while tj ≤ tlen do
+        curr := curr ++ [prev[(tj - 1)]!]
+        tj := (tj + 1)
+      return curr)
+
+def _glob_step_class (prev : List Bool) (pattern : List Int64) (pi : Nat) (close_idx : Nat) (text : List Int64)
+    (tlen : Nat) : List Bool :=
+  Id.run
+    (do
+      let mut curr : List Bool := [false]
+      let mut tj : Nat := 1
+      while tj ≤ tlen do
+        let pv : Bool := prev[(tj - 1)]!
+        let mut hit : Bool := false
+        if h1 : pv then
+          hit := (_match_char_class pattern pi close_idx text[(tj - 1)]!)
+        curr := curr ++ [hit]
+        tj := (tj + 1)
+      return curr)
+
+def _glob_step_lit (prev : List Bool) (pb : Int64) (text : List Int64) (tlen : Nat) : List Bool :=
+  Id.run
+    (do
+      let mut curr : List Bool := [false]
+      let mut tj : Nat := 1
+      while tj ≤ tlen do
+        let pv : Bool := prev[(tj - 1)]!
+        let mut hit : Bool := false
+        if h1 : pv then
+          hit := text[(tj - 1)]! == pb
+        curr := curr ++ [hit]
+        tj := (tj + 1)
+      return curr)
+
+def _glob_step (prev : List Bool) (pb_kind : Nat) (pb : Int64) (pattern : List Int64) (pi : Nat) (close_p1 : Nat)
+    (text : List Int64) (tlen : Nat) : List Bool :=
+  Id.run
+    (do
+      if h1 : pb_kind == 1 then
+        return (_glob_step_star prev tlen)
+      else
+        if h2 : pb_kind == 2 then
+          return (_glob_step_any prev tlen)
+        else
+          if h3 : pb_kind == 3 then
+            return (_glob_step_class prev pattern pi (close_p1 - 1) text tlen)
+          else
+            return (_glob_step_lit prev pb text tlen))
 
 def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).length ≥ 0 ∧ (text).length ≥ 0) : Bool :=
   Id.run
     (do
       let plen : Nat := (pattern).length
       let tlen : Nat := (text).length
-      let eq_b := (fun a b => a == b)
       let mut prev : List Bool := [true]
       let mut ti : Nat := 0
       while ti < tlen do
@@ -309,56 +385,18 @@ def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).lengt
       let mut pi : Nat := 0
       while pi < plen do
         let pb : Int64 := pattern[pi]!
-        let mut curr : List Bool := []
-        let pb_kind : Nat := (if pb == 42 then 1 else (if pb == 63 then 2 else (if pb == 91 then 3 else 0)))
-        if h1 : pb_kind == 1 then
-          let p0 : Bool := prev[0]!
-          curr := curr ++ [p0]
-          let mut tj : Nat := 1
-          while tj ≤ tlen do
-            let pv : Bool := prev[tj]!
-            let cv : Bool := curr[(tj - 1)]!
-            if h2 : pv then
-              curr := curr ++ [true]
-            else
-              curr := curr ++ [cv]
-            tj := (tj + 1)
-          pi := (pi + 1)
-        else
-          if h3 : pb_kind == 2 then
-            curr := curr ++ [false]
-            let mut tj2 : Nat := 1
-            while tj2 ≤ tlen do
-              let pv2 : Bool := prev[(tj2 - 1)]!
-              curr := curr ++ [pv2]
-              tj2 := (tj2 + 1)
-            pi := (pi + 1)
-          else
-            let close_p1 : Nat := (if pb_kind == 3 then (_find_class_end_plus1 pattern pi) else 0)
-            if h4 : close_p1 > 0 then
-              let close_idx : Nat := (close_p1 - 1)
-              curr := curr ++ [false]
-              let mut tj3 : Nat := 1
-              while tj3 ≤ tlen do
-                let pv3 : Bool := prev[(tj3 - 1)]!
-                if h5 : pv3 then
-                  curr := curr ++ [(_match_char_class pattern pi close_idx text[(tj3 - 1)]!)]
-                else
-                  curr := curr ++ [false]
-                tj3 := (tj3 + 1)
-              pi := close_p1
-            else
-              curr := curr ++ [false]
-              let mut tj4 : Nat := 1
-              while tj4 ≤ tlen do
-                let pv4 : Bool := prev[(tj4 - 1)]!
-                if h6 : pv4 then
-                  curr := curr ++ [(eq_b text[(tj4 - 1)]! pb)]
-                else
-                  curr := curr ++ [false]
-                tj4 := (tj4 + 1)
-              pi := (pi + 1)
-        prev := curr
+        let pb_kind : Nat := (_glob_kind pb)
+        let mut close_p1 : Nat := 0
+        let mut eff_kind : Nat := pb_kind
+        if h1 : pb_kind == 3 then
+          close_p1 := (_find_class_end_plus1 pattern pi)
+          if h2 : close_p1 == 0 then
+            eff_kind := 0
+        prev := (_glob_step prev eff_kind pb pattern pi close_p1 text tlen)
+        let mut step : Nat := 1
+        if h3 : eff_kind == 3 then
+          step := (close_p1 - pi)
+        pi := (pi + step)
       return prev[tlen]!)
 
 def _bytes_eq (a : List Int64) (b : List Int64) : Bool :=
@@ -385,11 +423,7 @@ def check_path_normalize_cases : Bool :=
       let c4 : Bool := (_bytes_eq (path_normalize [97, 47, 46, 46] (by omega)) [46])
       let c5 : Bool := (_bytes_eq (path_normalize [97, 47, 46, 46, 47, 46, 46, 47, 98] (by omega)) [46, 46, 47, 98])
       let c6 : Bool := (_bytes_eq (path_normalize [] (by omega)) [46])
-      if h1 : (!(c1) || !(c2) || !(c3)) then
-        return false
-      if h2 : (!(c4) || !(c5) || !(c6)) then
-        return false
-      return true)
+      return (c1 && c2 && c3 && c4 && c5 && c6))
 
 def check_path_join_cases : Bool :=
   Id.run
@@ -399,11 +433,7 @@ def check_path_join_cases : Bool :=
       let c3 : Bool := (_bytes_eq (path_join [47, 97] [47, 98] (by omega)) [47, 98])
       let c4 : Bool := (_bytes_eq (path_join [47] [97] (by omega)) [47, 97])
       let c5 : Bool := (_bytes_eq (path_join [] [98] (by omega)) [98])
-      if h1 : (!(c1) || !(c2) || !(c3)) then
-        return false
-      if h2 : (!(c4) || !(c5)) then
-        return false
-      return true)
+      return (c1 && c2 && c3 && c4 && c5))
 
 def check_path_parent_basename_cases : Bool :=
   Id.run
@@ -415,11 +445,7 @@ def check_path_parent_basename_cases : Bool :=
       let c5 : Bool := (_bytes_eq (path_basename [47, 97, 47, 98, 47] (by omega)) [98])
       let c6 : Bool := (_bytes_eq (path_basename [47] (by omega)) [])
       let c7 : Bool := (_bytes_eq (path_basename [97] (by omega)) [97])
-      if h1 : (!(c1) || !(c2) || !(c3) || !(c4)) then
-        return false
-      if h2 : (!(c5) || !(c6) || !(c7)) then
-        return false
-      return true)
+      return (c1 && c2 && c3 && c4 && c5 && c6 && c7))
 
 def check_glob_match_cases : Bool :=
   Id.run
@@ -437,11 +463,7 @@ def check_glob_match_cases : Bool :=
         !((glob_match [91, 97, 45, 99, 93, 42, 46, 116, 120, 116] [100, 111, 103, 46, 116, 120, 116] (by omega)))
       let c7 : Bool := (glob_match [91, 33, 97, 93, 98] [99, 98] (by omega))
       let c8 : Bool := !((glob_match [91, 33, 97, 93, 98] [97, 98] (by omega)))
-      if h1 : (!(c1) || !(c2) || !(c3) || !(c4)) then
-        return false
-      if h2 : (!(c5) || !(c6) || !(c7) || !(c8)) then
-        return false
-      return true)
+      return (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8))
 
 theorem lemma_path_normalize : (check_path_normalize_cases) = true := by native_decide
 

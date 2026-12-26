@@ -74,75 +74,51 @@ def deque_is_full (cur_len : Nat) (maxlen : Nat) : Bool :=
 def list_contains_i64 (items : List Nat) (target : Nat) : Bool :=
   Id.run
     (do
-      let mut i : Nat := 0
-      let n : Nat := (items).length
-      while i < n do
-        if h1 : items[i]! == target then
+      for v in items do
+        if h1 : v == target then
           return true
-        i := (i + 1)
       return false)
 
 def count_occurrences_i64 (items : List Nat) (target : Nat) : Nat :=
   Id.run
     (do
       let mut total : Nat := 0
-      let mut i : Nat := 0
-      let n : Nat := (items).length
-      while i < n do
-        if h1 : items[i]! == target then
+      for v in items do
+        if h1 : v == target then
           total := (total + 1)
-        i := (i + 1)
       return total)
 
 def unique_keys_i64 (items : List Nat) : List Nat :=
   Id.run
     (do
       let mut keys : List Nat := []
-      let mut i : Nat := 0
-      let n : Nat := (items).length
-      while i < n do
-        let val : Nat := items[i]!
+      for val in items do
         if h1 : !((list_contains_i64 keys val)) then
           keys := keys ++ [val]
-        i := (i + 1)
       return keys)
 
 def counter_values_i64 (items : List Nat) (keys : List Nat) : List Nat :=
-  Id.run
-    (do
-      let mut counts : List Nat := []
-      let mut i : Nat := 0
-      let n : Nat := (keys).length
-      while i < n do
-        counts := counts ++ [(count_occurrences_i64 items keys[i]!)]
-        i := (i + 1)
-      return counts)
+  ((List.range (keys).length)).map (fun i => (count_occurrences_i64 items keys[i]!))
 
 def most_common_indices (counts : List Nat) (k : Nat) : List Nat :=
   Id.run
     (do
       let n : Nat := (counts).length
-      let mut limit : Nat := k
-      if h1 : limit > n then
-        limit := n
+      let limit : Nat := (if k ≤ n then k else n)
       let mut chosen : List Nat := []
-      let mut step : Nat := 0
-      while step < limit do
+      for _step in (List.range limit) do
         let mut best_idx : Nat := 0
         let mut best_val : Nat := 0
         let mut found_any : Bool := false
-        let mut j : Nat := 0
-        while j < n do
-          if h2 : !((list_contains_i64 chosen j)) then
+        for j in (List.range n) do
+          if h1 : !((list_contains_i64 chosen j)) then
             let v : Nat := counts[j]!
-            if h3 : (!(found_any) || v > best_val) then
+            if h2 : (!(found_any) || v > best_val) then
               best_idx := j
               best_val := v
               found_any := true
-          j := (j + 1)
-        if h4 : found_any then
+        if h3 : found_any then
           chosen := chosen ++ [best_idx]
-        step := (step + 1)
       return chosen)
 
 def check_ring_roundtrip : Bool :=
