@@ -715,3 +715,66 @@ class TestCSVGeneral:
         for name in expected_exports:
             assert hasattr(csv, name)  # Check if importable
             assert name in csv.__all__  # Check if listed in __all__
+        assert hasattr(csv, "DictReader") and "DictReader" in csv.__all__
+        assert hasattr(csv, "DictWriter") and "DictWriter" in csv.__all__
+
+
+class TestCSVDictReaderWriter:
+    def test_dictreader_basic_header_from_file(self):
+        data = "name,age,city\r\nAlice,30,NYC\r\nBob,25,SF\r\n"
+        r = csv.DictReader(io.StringIO(data))
+        rows = list(r)
+        assert r.fieldnames == ["name", "age", "city"]
+        assert rows == [
+            {"name": "Alice", "age": "30", "city": "NYC"},
+            {"name": "Bob", "age": "25", "city": "SF"},
+        ]
+        assert r.line_num == 3
+
+    def test_dictreader_explicit_fieldnames(self):
+        data = "Alice,30\nBob,25\n"
+        r = csv.DictReader(io.StringIO(data), fieldnames=["name", "age"])
+        assert list(r) == [
+            {"name": "Alice", "age": "30"},
+            {"name": "Bob", "age": "25"},
+        ]
+
+    def test_dictreader_restkey_and_restval(self):
+        data = "a,b\n1,2,3,4\n5\n"
+        r = csv.DictReader(io.StringIO(data), restkey="extra", restval="MISSING")
+        assert list(r) == [
+            {"a": "1", "b": "2", "extra": ["3", "4"]},
+            {"a": "5", "b": "MISSING"},
+        ]
+
+    def test_dictreader_custom_dialect_and_quoted_values(self):
+        data = 'name;note\n"Alice";"hello; ""world"""\n'
+        r = csv.DictReader(io.StringIO(data), delimiter=";")
+        assert list(r) == [{"name": "Alice", "note": 'hello; "world"'}]
+
+    def test_dictreader_empty_input(self):
+        r = csv.DictReader(io.StringIO(""))
+        assert list(r) == []
+        assert r.fieldnames is None
+
+    def test_dictwriter_roundtrip(self):
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=["name", "score"])
+        w.writeheader()
+        w.writerow({"name": "Alice", "score": 100})
+        w.writerows([{"name": "Bob", "score": 95}])
+        buf.seek(0)
+        assert list(csv.DictReader(buf)) == [
+            {"name": "Alice", "score": "100"},
+            {"name": "Bob", "score": "95"},
+        ]
+
+    def test_dictwriter_extrasaction(self):
+        buf = io.StringIO()
+        w_raise = csv.DictWriter(buf, fieldnames=["a"])
+        with pytest.raises(ValueError, match="dict contains fields not in fieldnames"):
+            w_raise.writerow({"a": 1, "b": 2})
+
+        w_ignore = csv.DictWriter(buf, fieldnames=["a"], extrasaction="ignore")
+        w_ignore.writerow({"a": 1, "b": 2})
+        assert buf.getvalue() == "1\r\n"

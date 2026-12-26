@@ -12,6 +12,23 @@ dependencies = [
 [tool.isort]
 profile = "black"
 
+[tool.black]
+extend-exclude = '''
+/(
+    spy
+  | lean
+  | rust
+  | build
+  | \.venv
+)/
+'''
+
+[tool.pyright]
+exclude = ["spy", "lean", "rust", "build", ".venv"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
 [build-system]
 requires = [
     "setuptools>=42",

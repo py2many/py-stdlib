@@ -1,11 +1,31 @@
-import ctypes
-import ctypes.util
 from typing import NamedTuple, Optional
 
-from stdlib._os_types import libc
+from stdlib._cffi_util import load_rust_ffi
+
+_CDEF = """
+    typedef struct {
+        int32_t tm_year;
+        int32_t tm_mon;
+        int32_t tm_mday;
+        int32_t tm_hour;
+        int32_t tm_min;
+        int32_t tm_sec;
+        int32_t tm_wday;
+        int32_t tm_yday;
+        int32_t tm_isdst;
+    } PyStructTime;
+
+    double py_time_now(void);
+    int32_t py_time_sleep(double seconds);
+    int32_t py_time_gmtime(double seconds, PyStructTime* out);
+    int32_t py_time_localtime(double seconds, PyStructTime* out);
+"""
+
+_ffi, _lib = load_rust_ffi(_CDEF)
+
+CLOCK_REALTIME: int = 0
 
 
-# Define time.struct_time manually
 class struct_time(NamedTuple):
     tm_year: int  # Year, e.g., 2023
     tm_mon: int  # Month, 1-12
@@ -18,127 +38,49 @@ class struct_time(NamedTuple):
     tm_isdst: int  # Daylight savings flag, -1, 0, or 1
 
 
-# Define tm structure for C
-class tm(ctypes.Structure):
-    _fields_ = [
-        ("tm_sec", ctypes.c_int),
-        ("tm_min", ctypes.c_int),
-        ("tm_hour", ctypes.c_int),
-        ("tm_mday", ctypes.c_int),
-        ("tm_mon", ctypes.c_int),
-        ("tm_year", ctypes.c_int),
-        ("tm_wday", ctypes.c_int),
-        ("tm_yday", ctypes.c_int),
-        ("tm_isdst", ctypes.c_int),
-        ("tm_gmtoff", ctypes.c_long),  # Seconds east of UTC (Linux-specific)
-        ("tm_zone", ctypes.c_char_p),  # Timezone abbreviation (Linux-specific)
-    ]
-
-
-# Define necessary types and structures
-class timeval(ctypes.Structure):
-    _fields_ = [("tv_sec", ctypes.c_long), ("tv_usec", ctypes.c_long)]
-
-
-class timespec(ctypes.Structure):
-    _fields_ = [("tv_sec", ctypes.c_long), ("tv_nsec", ctypes.c_long)]
-
-
-libc.gmtime.restype = ctypes.POINTER(tm)
-libc.localtime.restype = ctypes.POINTER(tm)
-
-
-# Pure Python implementation of gmtime and localtime using libc
-def gmtime(seconds: Optional[float] = None) -> struct_time:
-    """
-    Equivalent to time.gmtime() in Python.
-    """
-    if seconds is None:
-        seconds = time()
-    time_t = int(seconds)
-    tm_struct = tm()
-    libc.gmtime_r(ctypes.byref(ctypes.c_long(time_t)), ctypes.byref(tm_struct))
-
-    # Adjust tm_wday: C uses 0=Sunday, Python uses 0=Monday
-    tm_wday = (tm_struct.tm_wday - 1) % 7
-
+def _to_struct_time(st) -> struct_time:
     return struct_time(
-        tm_year=tm_struct.tm_year + 1900,  # Years since 1900
-        tm_mon=tm_struct.tm_mon + 1,  # Months are 0-11 in C
-        tm_mday=tm_struct.tm_mday,
-        tm_hour=tm_struct.tm_hour,
-        tm_min=tm_struct.tm_min,
-        tm_sec=tm_struct.tm_sec,
-        tm_wday=tm_wday,
-        tm_yday=tm_struct.tm_yday + 1,  # Days are 0-365 in C
-        tm_isdst=tm_struct.tm_isdst,
+        tm_year=int(st.tm_year),
+        tm_mon=int(st.tm_mon),
+        tm_mday=int(st.tm_mday),
+        tm_hour=int(st.tm_hour),
+        tm_min=int(st.tm_min),
+        tm_sec=int(st.tm_sec),
+        tm_wday=int(st.tm_wday),
+        tm_yday=int(st.tm_yday),
+        tm_isdst=int(st.tm_isdst),
     )
 
 
-def localtime(seconds: Optional[float] = None) -> struct_time:
-    """
-    Equivalent to time.localtime() in Python.
-    """
-    if seconds is None:
-        seconds = time()
-    time_t = int(seconds)
-    tm_struct = tm()
-    libc.localtime_r(ctypes.byref(ctypes.c_long(time_t)), ctypes.byref(tm_struct))
-
-    # Adjust tm_wday: C uses 0=Sunday, Python uses 0=Monday
-    tm_wday = (tm_struct.tm_wday - 1) % 7
-
-    return struct_time(
-        tm_year=tm_struct.tm_year + 1900,  # Years since 1900
-        tm_mon=tm_struct.tm_mon + 1,  # Months are 0-11 in C
-        tm_mday=tm_struct.tm_mday,
-        tm_hour=tm_struct.tm_hour,
-        tm_min=tm_struct.tm_min,
-        tm_sec=tm_struct.tm_sec,
-        tm_wday=tm_wday,
-        tm_yday=tm_struct.tm_yday + 1,  # Days are 0-365 in C
-        tm_isdst=tm_struct.tm_isdst,
-    )
-
-
-# Define functions using ctypes
-def gettimeofday(tv: timeval, tz: Optional[ctypes.c_void_p]) -> None:
-    """
-    Equivalent to gettimeofday() in C.
-    """
-    libc.gettimeofday(ctypes.byref(tv), tz)
-
-
-def clock_gettime(clk_id: int, tp: timespec) -> None:
-    """
-    Equivalent to clock_gettime() in C.
-    """
-    libc.clock_gettime(clk_id, ctypes.byref(tp))
-
-
-def clock_settime(clk_id: int, tp: timespec) -> None:
-    """
-    Equivalent to clock_settime() in C.
-    """
-    libc.clock_settime(clk_id, ctypes.byref(tp))
-
-
-# Define constants for clock_gettime and clock_settime
-CLOCK_REALTIME: int = 0
-
-
-# Implement Python time functions using FFI
 def time() -> float:
-    """
-    Equivalent to time.time() in Python.
-    """
-    tv = timeval()
-    gettimeofday(tv, None)
-    return tv.tv_sec + tv.tv_usec / 1_000_000
+    """Equivalent to time.time() in Python."""
+    return float(_lib.py_time_now())
 
 
 def sleep(seconds: float) -> None:
-    """
-    Equivalent to time.sleep() in Python.
-    """
-    libc.usleep(int(seconds * 1_000_000))
+    """Equivalent to time.sleep() in Python."""
+    rc = int(_lib.py_time_sleep(float(seconds)))
+    if rc != 0:
+        raise ValueError("sleep length must be non-negative")
+
+
+def gmtime(seconds: Optional[float] = None) -> struct_time:
+    """Equivalent to time.gmtime() in Python."""
+    if seconds is None:
+        seconds = time()
+    out = _ffi.new("PyStructTime *")
+    rc = int(_lib.py_time_gmtime(float(seconds), out))
+    if rc != 0:
+        raise OSError("gmtime conversion failed")
+    return _to_struct_time(out[0])
+
+
+def localtime(seconds: Optional[float] = None) -> struct_time:
+    """Equivalent to time.localtime() in Python."""
+    if seconds is None:
+        seconds = time()
+    out = _ffi.new("PyStructTime *")
+    rc = int(_lib.py_time_localtime(float(seconds), out))
+    if rc != 0:
+        raise OSError("localtime conversion failed")
+    return _to_struct_time(out[0])

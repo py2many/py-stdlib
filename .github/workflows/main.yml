@@ -29,6 +29,9 @@ jobs:
         with:
           python-version: ${{ matrix.py }}
 
+      - name: Build Rust FFI library
+        run: cargo build --manifest-path rust/Cargo.toml --release
+
       - name: Install tox
         run: pip3 install tox
 

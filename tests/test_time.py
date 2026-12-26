@@ -104,3 +104,27 @@ def test_localtime_default():
     assert custom_localtime.tm_wday == py_localtime.tm_wday
     assert custom_localtime.tm_yday == py_localtime.tm_yday
     assert custom_localtime.tm_isdst == py_localtime.tm_isdst
+
+
+def test_sleep_negative_and_zero():
+    sleep(0)
+    with pytest.raises(ValueError):
+        sleep(-0.1)
+
+
+def test_clock_realtime_constant():
+    from stdlib.time import CLOCK_REALTIME, struct_time
+
+    assert CLOCK_REALTIME == 0
+    st = gmtime(0)
+    assert isinstance(st, struct_time)
+    assert (st.tm_year, st.tm_mon, st.tm_mday, st.tm_hour, st.tm_min, st.tm_sec) == (
+        1970,
+        1,
+        1,
+        0,
+        0,
+        0,
+    )
+    assert st.tm_wday == 3  # Thursday
+    assert st.tm_yday == 1
