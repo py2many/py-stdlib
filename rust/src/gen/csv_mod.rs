@@ -29,25 +29,15 @@ pub type QuoteStyle = i32;
 pub type FieldLimit = i32;
 pub type ByteVal = i32;
 pub fn csv_is_ws(b: i64) -> bool {
-    if b == (32 as i64) {
-        return true;
-    }
-    if b == (9 as i64) {
-        return true;
-    }
-    if b == (13 as i64) {
-        return true;
-    }
-    if b == (10 as i64) {
-        return true;
-    }
-    if b == (11 as i64) {
-        return true;
-    }
-    if b == (12 as i64) {
-        return true;
-    }
-    return false;
+    return match b {
+        32 => true,
+        9 => true,
+        13 => true,
+        10 => true,
+        11 => true,
+        12 => true,
+        _ => false,
+    };
 }
 
 pub fn _contains_code(xs: &Vec<i64>, target: i64) -> bool {
@@ -137,7 +127,14 @@ pub fn csv_parse_row(
     let none_val: i64 = (0 - 1);
     let has_quote: bool = quote != none_val;
     let has_escape: bool = escape != none_val;
-    let quote_none: i64 = 3;
+    let quote_enabled: bool = match quoting {
+        3 => false,
+        _ => true,
+    };
+    let esc_without_quote: bool = match quoting {
+        3 => true,
+        _ => !(has_quote),
+    };
     let len_row: i32 = line_bytes.len() as i32;
     let row_len_i64: i64 = _list_len_i64(line_bytes);
     if row_len_i64 > field_limit {
@@ -163,10 +160,7 @@ pub fn csv_parse_row(
                 continue;
             }
             if has_quote && ch == quote {
-                if quoting != quote_none {
-                    state = 2;
-                    prev_state = 2;
-                } else {
+                if quoting == (3 as i64) {
                     if has_escape && ch == escape {
                         prev_state = 1;
                         state = 4;
@@ -179,6 +173,11 @@ pub fn csv_parse_row(
                             state = 1;
                             prev_state = 1;
                         }
+                    }
+                } else {
+                    if quote_enabled {
+                        state = 2;
+                        prev_state = 2;
                     }
                 }
             } else {
@@ -200,13 +199,7 @@ pub fn csv_parse_row(
             if state == 1 {
                 let mut is_esc_in_field: bool = false;
                 if has_escape && ch == escape {
-                    if quoting == quote_none {
-                        is_esc_in_field = true;
-                    } else {
-                        if !(has_quote) {
-                            is_esc_in_field = true;
-                        }
-                    }
+                    is_esc_in_field = esc_without_quote;
                 }
                 if is_esc_in_field {
                     prev_state = 1;
@@ -288,7 +281,12 @@ pub fn csv_parse_row(
         }
         idx += step;
     }
-    if state == 2 {
+    let end_err: i64 = match state {
+        2 => 4,
+        4 => 5,
+        _ => 0,
+    };
+    if end_err == (4 as i64) {
         if strict {
             return _err_result(4, 0);
         }
@@ -301,9 +299,12 @@ pub fn csv_parse_row(
         if !(ends_with_esc) {
             return _err_result(4, 0);
         }
-    }
-    if state == 4 {
-        return _err_result(5, 0);
+    } else {
+        if end_err == (5 as i64) {
+            return _err_result(5, 0);
+        } else {
+            /* pass */
+        }
     }
     out.push(cur_len);
     fj = cur_start;

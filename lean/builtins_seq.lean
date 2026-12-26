@@ -11,20 +11,19 @@ def range_len (start : Int64) (stop : Int64) (step : Int64) : Int64 :=
     (do
       let zero : Int64 := 0
       let one : Int64 := 1
-      if h1 : step == zero then
-        return zero
-      if h2 : step > zero then
-        if h3 : start ≥ stop then
-          return zero
-        else
-          let rp : Int64 := ((((stop - start) - one) / step) + one)
-          return rp
+      let mut dir_tag : Int64 := 0
+      if h1 : step > zero then
+        dir_tag := 1
       else
-        if h4 : start ≤ stop then
-          return zero
+        if h2 : step < zero then
+          dir_tag := 2
+      if h3 : dir_tag == 1 then
+        return (if start < stop then ((((stop - start) - one) / step) + one) else zero)
+      else
+        if h4 : dir_tag == 2 then
+          return (if start > stop then ((((start - stop) - one) / (-(step))) + one) else zero)
         else
-          let rn : Int64 := ((((start - stop) - one) / (-(step))) + one)
-          return rn)
+          return zero)
 
 def range_at (start : Int64) (step : Int64) (idx : Int64) : Int64 :=
   Id.run
@@ -38,29 +37,14 @@ def slice_clamp_start (length : Int64) (start : Int64) (step : Int64) : Int64 :=
       let zero : Int64 := 0
       let one : Int64 := 1
       let neg1 : Int64 := (zero - one)
-      if h1 : step ≥ zero then
-        let mut sp : Int64 := start
-        if h2 : sp < zero then
-          sp := (sp + length)
-        if h3 : sp < zero then
-          return zero
-        else
-          if h4 : sp > length then
-            return length
-          else
-            return sp
+      let step_dir : Nat := (if step ≥ zero then 0 else 1)
+      let mut s : Int64 := start
+      if h1 : s < zero then
+        s := (s + length)
+      if h2 : step_dir == 0 then
+        return (if s < zero then zero else (if s > length then length else s))
       else
-        let mut sn : Int64 := start
-        if h5 : sn < zero then
-          sn := (sn + length)
-        if h6 : sn < neg1 then
-          return neg1
-        else
-          if h7 : sn ≥ length then
-            let hi : Int64 := (length - one)
-            return hi
-          else
-            return sn)
+        return (if s < neg1 then neg1 else (if s ≥ length then (length - one) else s)))
 
 def slice_clamp_stop (length : Int64) (stop : Int64) (step : Int64) : Int64 :=
   Id.run
@@ -68,29 +52,14 @@ def slice_clamp_stop (length : Int64) (stop : Int64) (step : Int64) : Int64 :=
       let zero : Int64 := 0
       let one : Int64 := 1
       let neg1 : Int64 := (zero - one)
-      if h1 : step ≥ zero then
-        let mut ep : Int64 := stop
-        if h2 : ep < zero then
-          ep := (ep + length)
-        if h3 : ep < zero then
-          return zero
-        else
-          if h4 : ep > length then
-            return length
-          else
-            return ep
+      let step_dir : Nat := (if step ≥ zero then 0 else 1)
+      let mut e : Int64 := stop
+      if h1 : e < zero then
+        e := (e + length)
+      if h2 : step_dir == 0 then
+        return (if e < zero then zero else (if e > length then length else e))
       else
-        let mut en : Int64 := stop
-        if h5 : en < zero then
-          en := (en + length)
-        if h6 : en < neg1 then
-          return neg1
-        else
-          if h7 : en ≥ length then
-            let hi : Int64 := (length - one)
-            return hi
-          else
-            return en)
+        return (if e < neg1 then neg1 else (if e ≥ length then (length - one) else e)))
 
 def slice_len (length : Int64) (start : Int64) (stop : Int64) (step : Int64) : Int64 :=
   Id.run

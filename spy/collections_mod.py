@@ -45,9 +45,9 @@ def deque_pop_len(cur_len: int) -> int:
         cur_len >= 0
     if CHECKER.post:
         result >= 0 and result <= cur_len
-    if cur_len == 0:
-        return 0
-    return cur_len - 1
+    return match cur_len:
+        0: 0
+        _: cur_len - 1
 
 
 def deque_is_full(cur_len: int, maxlen: int) -> bool:

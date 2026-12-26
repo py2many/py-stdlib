@@ -35,9 +35,9 @@ def rotr32(x: c_uint64, n: c_uint64) -> c_uint64:
     m: c_uint64 = mask32_val()
     v: c_uint64 = x & m
     s: c_uint64 = n & 31
-    if s == 0:
-        return v
-    return ((v >> s) | (v << (32 - s))) & m
+    return match s:
+        0: v
+        _: ((v >> s) | (v << (32 - s))) & m
 
 
 def ch(x: c_uint64, y: c_uint64, z: c_uint64) -> c_uint64:

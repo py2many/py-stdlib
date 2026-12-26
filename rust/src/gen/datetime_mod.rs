@@ -31,26 +31,28 @@ pub type Minute = i32;
 pub type Second = i32;
 pub type Microsecond = i32;
 pub fn is_leap_year(year: Year) -> bool {
-    if ((year as i32) % 400) == 0 {
-        return true;
-    }
-    if ((year as i32) % 100) == 0 {
-        return false;
-    }
-    return ((year as i32) % 4) == 0;
+    return match ((year as i32) % 400) {
+        0 => true,
+        _ => match ((year as i32) % 100) {
+            0 => false,
+            _ => ((year as i32) % 4) == 0,
+        },
+    };
 }
 
 pub fn days_in_month(year: Year, month: Month) -> i32 {
-    if (month as i32) == 2 {
-        if is_leap_year(year) {
-            return 29;
-        }
-        return 28;
-    }
-    if month == 4 || month == 6 || month == 9 || month == 11 {
-        return 30;
-    }
-    return 31;
+    let leap_flag: i32 = if is_leap_year(year) { 1 } else { 0 };
+    return match month {
+        2 => match leap_flag {
+            1 => 29,
+            _ => 28,
+        },
+        4 => 30,
+        6 => 30,
+        9 => 30,
+        11 => 30,
+        _ => 31,
+    };
 }
 
 pub fn is_valid_date(year: i32, month: i32, day: i32) -> bool {

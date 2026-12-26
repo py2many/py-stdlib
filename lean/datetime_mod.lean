@@ -24,22 +24,39 @@ def Microsecond :=
 def is_leap_year (year : Year) : Bool :=
   Id.run
     (do
-      if h1 : (year.val % 400) == 0 then
+      let __match_subj_1 := (year.val % 400)
+      if h1 : __match_subj_1 == 0 then
         return true
-      if h2 : (year.val % 100) == 0 then
-        return false
-      return (year.val % 4) == 0)
+      else
+        let __match_subj_2 := (year.val % 100)
+        if h2 : __match_subj_2 == 0 then
+          return false
+        else
+          return (year.val % 4) == 0)
 
 def days_in_month (year : Year) (month : Month) : Nat :=
   Id.run
     (do
+      let leap_flag : Nat := (if (is_leap_year year) then 1 else 0)
       if h1 : month.val == 2 then
-        if h2 : (is_leap_year year) then
+        if h2 : leap_flag == 1 then
           return 29
-        return 28
-      if h3 : (month.val == 4 || month.val == 6 || month.val == 9 || month.val == 11) then
-        return 30
-      return 31)
+        else
+          return 28
+      else
+        if h3 : month.val == 4 then
+          return 30
+        else
+          if h4 : month.val == 6 then
+            return 30
+          else
+            if h5 : month.val == 9 then
+              return 30
+            else
+              if h6 : month.val == 11 then
+                return 30
+              else
+                return 31)
 
 def is_valid_date (year : Nat) (month : Nat) (day : Nat) : Bool :=
   Id.run

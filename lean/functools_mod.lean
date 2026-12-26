@@ -34,10 +34,8 @@ def lru_will_evict (keys : List Nat) (key : Nat) (capacity : Nat) : Bool :=
     (do
       if h1 : capacity == 0 then
         return false
-      let idx : Nat := (lru_find_key keys key)
-      if h2 : idx < (keys).length then
-        return false
-      return (keys).length ≥ capacity)
+      else
+        return ((lru_find_key keys key) ≥ (keys).length && (keys).length ≥ capacity))
 
 def lru_insert (keys : List Nat) (key : Nat) (capacity : Nat) (pre : capacity > 0) : List Nat :=
   Id.run

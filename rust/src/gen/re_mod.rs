@@ -112,35 +112,22 @@ pub fn is_ascii_lower(ch: i32) -> bool {
 }
 
 pub fn is_word_char(ch: i32) -> bool {
-    if is_digit(ch) {
-        return true;
-    }
-    if is_ascii_upper(ch) {
-        return true;
-    }
-    if is_ascii_lower(ch) {
-        return true;
-    }
-    return ch == 95;
+    return match ch {
+        95 => true,
+        _ => is_digit(ch) || is_ascii_upper(ch) || is_ascii_lower(ch),
+    };
 }
 
 pub fn is_space_char(ch: i32) -> bool {
-    if ch == 32 {
-        return true;
-    }
-    if ch == 9 {
-        return true;
-    }
-    if ch == 10 {
-        return true;
-    }
-    if ch == 13 {
-        return true;
-    }
-    if ch == 11 {
-        return true;
-    }
-    return ch == 12;
+    return match ch {
+        32 => true,
+        9 => true,
+        10 => true,
+        13 => true,
+        11 => true,
+        12 => true,
+        _ => false,
+    };
 }
 
 pub fn is_valid_opcode(op: i32) -> bool {
@@ -148,82 +135,64 @@ pub fn is_valid_opcode(op: i32) -> bool {
 }
 
 pub fn _escape_char_code(ch: i32) -> i32 {
-    if ch == 110 {
-        return 10;
-    }
-    if ch == 114 {
-        return 13;
-    }
-    if ch == 116 {
-        return 9;
-    }
-    if ch == 102 {
-        return 12;
-    }
-    if ch == 118 {
-        return 11;
-    }
-    if ch == 48 {
-        return 0;
-    }
-    return ch;
+    return match ch {
+        110 => 10,
+        114 => 13,
+        116 => 9,
+        102 => 12,
+        118 => 11,
+        48 => 0,
+        _ => ch,
+    };
 }
 
 pub fn _shorthand_tag(ch: i32) -> i32 {
-    if ch == 100 {
-        return TOK_DIGIT;
-    }
-    if ch == 68 {
-        return TOK_NDIGIT;
-    }
-    if ch == 119 {
-        return TOK_WORD;
-    }
-    if ch == 87 {
-        return TOK_NWORD;
-    }
-    if ch == 115 {
-        return TOK_SPACE;
-    }
-    if ch == 83 {
-        return TOK_NSPACE;
-    }
-    return 0;
+    return match ch {
+        100 => TOK_DIGIT,
+        68 => TOK_NDIGIT,
+        119 => TOK_WORD,
+        87 => TOK_NWORD,
+        115 => TOK_SPACE,
+        83 => TOK_NSPACE,
+        _ => 0,
+    };
 }
 
 pub fn _shorthand_cset_kind(ch: i32) -> i32 {
-    if ch == 100 {
-        return 1;
-    }
-    if ch == 68 {
-        return 2;
-    }
-    if ch == 119 {
-        return 3;
-    }
-    if ch == 87 {
-        return 4;
-    }
-    if ch == 115 {
-        return 5;
-    }
-    if ch == 83 {
-        return 6;
-    }
-    return 0;
+    return match ch {
+        100 => 1,
+        68 => 2,
+        119 => 3,
+        87 => 4,
+        115 => 5,
+        83 => 6,
+        _ => 0,
+    };
 }
 
 pub fn _is_quantifier_start(ch: i32) -> bool {
-    if ch == 42 {
-        return true;
-    }
-    if ch == 43 {
-        return true;
-    }
-    if ch == 63 {
-        return true;
-    }
-    return ch == 123;
+    return match ch {
+        42 => true,
+        43 => true,
+        63 => true,
+        123 => true,
+        _ => false,
+    };
+}
+
+pub fn _lex_char_kind(c: i32) -> i32 {
+    return match c {
+        92 => 1,
+        91 => 2,
+        40 => 3,
+        41 => 4,
+        124 => 5,
+        42 => 6,
+        43 => 6,
+        63 => 6,
+        123 => 6,
+        _ => 0,
+    };
 }
 
 pub fn _is_atom_tag(tag: i32) -> bool {
@@ -231,38 +200,24 @@ pub fn _is_atom_tag(tag: i32) -> bool {
 }
 
 pub fn _tok_prec(tag: i32) -> i32 {
-    if tag == TOK_ALT {
-        return 1;
-    }
-    if tag == TOK_CONCAT {
-        return 2;
-    }
-    return 0;
+    return match tag {
+        22 => 1,
+        23 => 2,
+        _ => 0,
+    };
 }
 
 pub fn _match_cset_item(kind: i32, lo: i32, hi: i32, ch: i32) -> bool {
-    if kind == 0 {
-        return ch >= lo && ch <= hi;
-    }
-    if kind == 1 {
-        return is_digit(ch);
-    }
-    if kind == 2 {
-        return !(is_digit(ch));
-    }
-    if kind == 3 {
-        return is_word_char(ch);
-    }
-    if kind == 4 {
-        return !(is_word_char(ch));
-    }
-    if kind == 5 {
-        return is_space_char(ch);
-    }
-    if kind == 6 {
-        return !(is_space_char(ch));
-    }
-    return false;
+    return match kind {
+        0 => ch >= lo && ch <= hi,
+        1 => is_digit(ch),
+        2 => !(is_digit(ch)),
+        3 => is_word_char(ch),
+        4 => !(is_word_char(ch)),
+        5 => is_space_char(ch),
+        6 => !(is_space_char(ch)),
+        _ => false,
+    };
 }
 
 pub fn _match_charset(nfa: &Vec<i32>, cbase: i32, start_off: i32, byte_len: i32, ch: i32) -> bool {
@@ -282,49 +237,36 @@ pub fn _match_charset(nfa: &Vec<i32>, cbase: i32, start_off: i32, byte_len: i32,
 
 pub fn _state_matches_char(nfa: &Vec<i32>, cbase: i32, off: i32, ch: i32) -> bool {
     let op: i32 = nfa[off as usize];
-    if op == OP_LIT {
-        return ch == nfa[(off + 1) as usize];
-    }
-    if op == OP_ANY {
-        return ch != 10;
-    }
-    if op == OP_CLASS_DIGIT {
-        return is_digit(ch);
-    }
-    if op == OP_CLASS_NDIGIT {
-        return !(is_digit(ch));
-    }
-    if op == OP_CLASS_WORD {
-        return is_word_char(ch);
-    }
-    if op == OP_CLASS_NWORD {
-        return !(is_word_char(ch));
-    }
-    if op == OP_CLASS_SPACE {
-        return is_space_char(ch);
-    }
-    if op == OP_CLASS_NSPACE {
-        return !(is_space_char(ch));
-    }
-    if op == OP_CHARSET {
-        return _match_charset(
+    return match op {
+        1 => ch == nfa[(off + 1) as usize],
+        2 => match ch {
+            10 => false,
+            _ => true,
+        },
+        7 => is_digit(ch),
+        8 => !(is_digit(ch)),
+        9 => is_word_char(ch),
+        10 => !(is_word_char(ch)),
+        11 => is_space_char(ch),
+        12 => !(is_space_char(ch)),
+        13 => _match_charset(
             nfa,
             cbase,
             nfa[(off + 1) as usize],
             nfa[(off + 2) as usize],
             ch,
-        );
-    }
-    if op == OP_NCHARSET {
-        return !(_match_charset(
-            nfa,
-            cbase,
-            nfa[(off + 1) as usize],
-            nfa[(off + 2) as usize],
-            ch,
-        ));
-    }
-    return false;
+        ),
+        14 => {
+            !(_match_charset(
+                nfa,
+                cbase,
+                nfa[(off + 1) as usize],
+                nfa[(off + 2) as usize],
+                ch,
+            ))
+        }
+        _ => false,
+    };
 }
 
 pub fn _parse_class_hi(pattern: &Vec<i32>, i: i32, lo: i32) -> Vec<i32> {
@@ -464,19 +406,19 @@ pub fn _parse_brace_quant(pattern: &Vec<i32>, start_i: i32) -> Vec<i32> {
     if pattern[i as usize] != 125 {
         return vec![0, i, 0, 0, 0];
     }
-    if saw_m && saw_n {
-        if max_n < m {
-            return vec![0, i, 0, 0, 0];
+    let mode: i32 = (if saw_m { 2 } else { 0 } + if saw_n { 1 } else { 0 });
+    return match mode {
+        3 => {
+            if max_n >= m {
+                vec![1, (i + 1), m, max_n, 0]
+            } else {
+                vec![0, i, 0, 0, 0]
+            }
         }
-        return vec![1, (i + 1), m, max_n, 0];
-    }
-    if saw_m && !(saw_n) {
-        return vec![1, (i + 1), m, 0, 1];
-    }
-    if !(saw_m) && saw_n {
-        return vec![1, (i + 1), 0, max_n, 0];
-    }
-    return vec![0, i, 0, 0, 0];
+        2 => vec![1, (i + 1), m, 0, 1],
+        1 => vec![1, (i + 1), 0, max_n, 0],
+        _ => vec![0, i, 0, 0, 0],
+    };
 }
 
 pub fn _build_repeat_slice(
@@ -579,13 +521,23 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
             post.push(a2);
             continue;
         }
-        if tag == TOK_STAR || tag == TOK_PLUS || tag == TOK_QMARK {
+        let tok_kind: i32 = match tag {
+            20 => 1,
+            21 => 2,
+            22 => 3,
+            23 => 3,
+            24 => 4,
+            25 => 4,
+            26 => 4,
+            _ => 0,
+        };
+        if tok_kind == 4 {
             post.push(tag);
             post.push(0);
             post.push(0);
             continue;
         }
-        if tag == TOK_LPAREN {
+        if tok_kind == 1 {
             if osp < (op_stack.len() as i32 as i32) {
                 op_stack[osp as usize] = TOK_LPAREN;
             } else {
@@ -594,7 +546,7 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
             osp += 1;
             continue;
         }
-        if tag == TOK_RPAREN {
+        if tok_kind == 2 {
             while osp > 0 {
                 osp -= 1;
                 let top: i32 = op_stack[osp as usize];
@@ -607,7 +559,7 @@ pub fn _shunting_yard(toks: &Vec<i32>, tlen: i32) -> Vec<i32> {
             }
             continue;
         }
-        if tag == TOK_ALT || tag == TOK_CONCAT {
+        if tok_kind == 3 {
             let p_cur: i32 = _tok_prec(tag);
             while osp > 0 {
                 let top2: i32 = op_stack[(osp - 1) as usize];
@@ -662,10 +614,10 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
             return _invalid_nfa();
         }
         if _is_atom_tag(ptag) {
-            let mut op_emit: i32 = ptag;
-            if ptag == TOK_EPS {
-                op_emit = OP_JMP;
-            }
+            let op_emit: i32 = match ptag {
+                15 => OP_JMP,
+                _ => ptag,
+            };
             num_states += 1;
             let sid: i32 = num_states;
             states.push(op_emit);
@@ -746,28 +698,27 @@ pub fn _build_nfa(post: &Vec<i32>, cset: &Vec<i32>) -> Vec<i32> {
         states.push(0);
         states.push(0);
         states.push(0);
-        if ptag == TOK_STAR {
-            states[(((e1u - 1) * 5) + 3) as usize] = sp_u;
-            frag_s[fsp as usize] = sp_u;
-            frag_e[fsp as usize] = jn_u;
-            fsp += 1;
-        } else {
-            if ptag == TOK_PLUS {
-                states[(((e1u - 1) * 5) + 3) as usize] = sp_u;
-                frag_s[fsp as usize] = s1u;
-                frag_e[fsp as usize] = jn_u;
-                fsp += 1;
-            } else {
-                if ptag == TOK_QMARK {
-                    states[(((e1u - 1) * 5) + 3) as usize] = jn_u;
-                    frag_s[fsp as usize] = sp_u;
-                    frag_e[fsp as usize] = jn_u;
-                    fsp += 1;
-                } else {
-                    return _invalid_nfa();
-                }
-            }
+        let valid_u: i32 = match ptag {
+            24 => 1,
+            25 => 1,
+            26 => 1,
+            _ => 0,
+        };
+        if valid_u == 0 {
+            return _invalid_nfa();
         }
+        let patch_tgt: i32 = match ptag {
+            26 => jn_u,
+            _ => sp_u,
+        };
+        let push_s: i32 = match ptag {
+            25 => s1u,
+            _ => sp_u,
+        };
+        states[(((e1u - 1) * 5) + 3) as usize] = patch_tgt;
+        frag_s[fsp as usize] = push_s;
+        frag_e[fsp as usize] = jn_u;
+        fsp += 1;
     }
     if fsp != 1 {
         return _invalid_nfa();
@@ -814,7 +765,8 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
     let mut last_atom_end: i32 = 0;
     while i < n {
         let c: i32 = pattern[i as usize];
-        if c == 92 {
+        let ck: i32 = _lex_char_kind(c);
+        if ck == 1 {
             if (i + 1) >= n {
                 return _invalid_nfa();
             }
@@ -833,12 +785,14 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             }
             last_atom_start = tlen;
             let sk: i32 = _shorthand_tag(nxt);
-            let mut lit_tag: i32 = sk;
-            let mut lit_arg: i32 = 0;
-            if sk == 0 {
-                lit_tag = TOK_LIT;
-                lit_arg = _escape_char_code(nxt);
-            }
+            let lit_tag: i32 = match sk {
+                0 => TOK_LIT,
+                _ => sk,
+            };
+            let lit_arg: i32 = match sk {
+                0 => _escape_char_code(nxt),
+                _ => 0,
+            };
             if (tlen + 2) < (toks.len() as i32 as i32) {
                 toks[tlen as usize] = lit_tag;
                 toks[(tlen + 1) as usize] = lit_arg;
@@ -856,7 +810,7 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             i += 2;
             continue;
         }
-        if c == 91 {
+        if ck == 2 {
             let parsed: Vec<i32> = _parse_char_class(pattern, i);
             if parsed[0 as usize] == 0 {
                 return _invalid_nfa();
@@ -883,10 +837,10 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 tlen += 3;
             }
             last_atom_start = tlen;
-            let mut cls_tag: i32 = TOK_CHARSET;
-            if neg == 1 {
-                cls_tag = TOK_NCHARSET;
-            }
+            let cls_tag: i32 = match neg {
+                1 => TOK_NCHARSET,
+                _ => TOK_CHARSET,
+            };
             if (tlen + 2) < (toks.len() as i32 as i32) {
                 toks[tlen as usize] = cls_tag;
                 toks[(tlen + 1) as usize] = c_off;
@@ -904,7 +858,7 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             i = next_i;
             continue;
         }
-        if c == 40 {
+        if ck == 3 {
             if prev_is_atom {
                 if (tlen + 2) < (toks.len() as i32 as i32) {
                     toks[tlen as usize] = TOK_CONCAT;
@@ -942,7 +896,7 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             }
             continue;
         }
-        if c == 41 {
+        if ck == 4 {
             if gsp == 0 {
                 return _invalid_nfa();
             }
@@ -978,7 +932,7 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             i += 1;
             continue;
         }
-        if c == 124 {
+        if ck == 5 {
             if !(prev_is_atom) {
                 if (tlen + 2) < (toks.len() as i32 as i32) {
                     toks[tlen as usize] = TOK_EPS;
@@ -1007,7 +961,7 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             i += 1;
             continue;
         }
-        if _is_quantifier_start(c) {
+        if ck == 6 {
             if !(prev_is_atom) {
                 return _invalid_nfa();
             }
@@ -1021,15 +975,13 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
                 }
                 return _invalid_nfa();
             }
-            if c == 42 || c == 43 || c == 63 {
-                let mut q_tag: i32 = TOK_STAR;
-                if c == 43 {
-                    q_tag = TOK_PLUS;
-                } else {
-                    if c == 63 {
-                        q_tag = TOK_QMARK;
-                    }
-                }
+            let q_tag: i32 = match c {
+                42 => TOK_STAR,
+                43 => TOK_PLUS,
+                63 => TOK_QMARK,
+                _ => 0,
+            };
+            if q_tag != 0 {
                 if (tlen + 2) < (toks.len() as i32 as i32) {
                     toks[tlen as usize] = q_tag;
                     toks[(tlen + 1) as usize] = 0;
@@ -1089,27 +1041,23 @@ pub fn compile_nfa(pattern: &Vec<i32>) -> Vec<i32> {
             tlen += 3;
         }
         last_atom_start = tlen;
-        let mut a_tag: i32 = TOK_LIT;
-        let mut a_arg: i32 = c;
-        if c == 46 {
-            a_tag = TOK_ANY;
-            a_arg = 0;
-            last_is_anchor = false;
-        } else {
-            if c == 94 {
-                a_tag = TOK_ANCHOR_START;
-                a_arg = 0;
-                last_is_anchor = true;
-            } else {
-                if c == 36 {
-                    a_tag = TOK_ANCHOR_END;
-                    a_arg = 0;
-                    last_is_anchor = true;
-                } else {
-                    last_is_anchor = false;
-                }
-            }
-        }
+        let a_tag: i32 = match c {
+            46 => TOK_ANY,
+            94 => TOK_ANCHOR_START,
+            36 => TOK_ANCHOR_END,
+            _ => TOK_LIT,
+        };
+        let a_arg: i32 = match c {
+            46 => 0,
+            94 => 0,
+            36 => 0,
+            _ => c,
+        };
+        last_is_anchor = match c {
+            94 => true,
+            36 => true,
+            _ => false,
+        };
         if (tlen + 2) < (toks.len() as i32 as i32) {
             toks[tlen as usize] = a_tag;
             toks[(tlen + 1) as usize] = a_arg;
@@ -1189,18 +1137,29 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
             vis[(s - 1) as usize] = gen;
             let off: i32 = (4 + ((s - 1) * 5));
             let op: i32 = nfa[off as usize];
-            if op == OP_MATCH {
+            let eps_act: i32 = match op {
+                0 => 1,
+                4 => 2,
+                3 => 3,
+                5 => match pos {
+                    0 => 2,
+                    _ => 4,
+                },
+                6 => 5,
+                _ => 0,
+            };
+            if eps_act == 1 {
                 if !(require_end) || pos == tlen {
                     best = (pos + 1);
                 }
             } else {
-                if op == OP_JMP {
+                if eps_act == 2 {
                     let o1: i32 = nfa[(off + 3) as usize];
                     if o1 != 0 {
                         work.push(o1);
                     }
                 } else {
-                    if op == OP_SPLIT {
+                    if eps_act == 3 {
                         let o1s: i32 = nfa[(off + 3) as usize];
                         let o2s: i32 = nfa[(off + 4) as usize];
                         if o1s != 0 {
@@ -1210,22 +1169,15 @@ pub fn _nfa_sim(nfa: &Vec<i32>, text: &Vec<i32>, start_pos: i32, require_end: bo
                             work.push(o2s);
                         }
                     } else {
-                        if op == OP_ANCHOR_START {
-                            if pos == 0 {
-                                let o1a: i32 = nfa[(off + 3) as usize];
-                                if o1a != 0 {
-                                    work.push(o1a);
+                        if eps_act == 5 {
+                            if pos == tlen {
+                                let o1e: i32 = nfa[(off + 3) as usize];
+                                if o1e != 0 {
+                                    work.push(o1e);
                                 }
                             }
                         } else {
-                            if op == OP_ANCHOR_END {
-                                if pos == tlen {
-                                    let o1e: i32 = nfa[(off + 3) as usize];
-                                    if o1e != 0 {
-                                        work.push(o1e);
-                                    }
-                                }
-                            } else {
+                            if eps_act == 0 {
                                 cur.push(s);
                             }
                         }

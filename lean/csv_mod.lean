@@ -14,17 +14,23 @@ def csv_is_ws (b : Int64) : Bool :=
     (do
       if h1 : b == 32 then
         return true
-      if h2 : b == 9 then
-        return true
-      if h3 : b == 13 then
-        return true
-      if h4 : b == 10 then
-        return true
-      if h5 : b == 11 then
-        return true
-      if h6 : b == 12 then
-        return true
-      return false)
+      else
+        if h2 : b == 9 then
+          return true
+        else
+          if h3 : b == 13 then
+            return true
+          else
+            if h4 : b == 10 then
+              return true
+            else
+              if h5 : b == 11 then
+                return true
+              else
+                if h6 : b == 12 then
+                  return true
+                else
+                  return false)
 
 def _contains_code (xs : List Int64) (target : Int64) : Bool :=
   Id.run
@@ -98,7 +104,8 @@ def csv_parse_row (line_bytes : List Int64) (delim : Int64) (quote : Int64) (esc
       let none_val : Int64 := (0 - 1)
       let has_quote : Bool := quote != none_val
       let has_escape : Bool := escape != none_val
-      let quote_none : Int64 := 3
+      let quote_enabled : Bool := (if quoting == 3 then false else true)
+      let esc_without_quote : Bool := (if quoting == 3 then true else !(has_quote))
       let len_row : Nat := (line_bytes).length
       let row_len_i64 : Int64 := (_list_len_i64 line_bytes)
       if h1 : row_len_i64 > field_limit then
@@ -122,10 +129,7 @@ def csv_parse_row (line_bytes : List Int64) (delim : Int64) (quote : Int64) (esc
             idx := (idx + 1)
             continue
           if h4 : (has_quote && ch == quote) then
-            if h5 : quoting != quote_none then
-              state := 2
-              prev_state := 2
-            else
+            if h5 : quoting == 3 then
               if h6 : (has_escape && ch == escape) then
                 prev_state := 1
                 state := 4
@@ -137,12 +141,16 @@ def csv_parse_row (line_bytes : List Int64) (delim : Int64) (quote : Int64) (esc
                   cur_len := (cur_len + 1)
                   state := 1
                   prev_state := 1
+            else
+              if h8 : quote_enabled then
+                state := 2
+                prev_state := 2
           else
-            if h8 : (has_escape && ch == escape) then
+            if h9 : (has_escape && ch == escape) then
               prev_state := 1
               state := 4
             else
-              if h9 : ch == delim then
+              if h10 : ch == delim then
                 do_flush := true
               else
                 cur := cur ++ [ch]
@@ -150,92 +158,92 @@ def csv_parse_row (line_bytes : List Int64) (delim : Int64) (quote : Int64) (esc
                 state := 1
                 prev_state := 1
         else
-          if h10 : state == 1 then
+          if h11 : state == 1 then
             let mut is_esc_in_field : Bool := false
-            if h11 : (has_escape && ch == escape) then
-              if h12 : quoting == quote_none then
-                is_esc_in_field := true
-              else
-                if h13 : !(has_quote) then
-                  is_esc_in_field := true
-            if h14 : is_esc_in_field then
+            if h12 : (has_escape && ch == escape) then
+              is_esc_in_field := esc_without_quote
+            if h13 : is_esc_in_field then
               prev_state := 1
               state := 4
             else
-              if h15 : ch == delim then
+              if h14 : ch == delim then
                 do_flush := true
               else
                 cur := cur ++ [ch]
                 cur_len := (cur_len + 1)
           else
-            if h16 : state == 2 then
-              if h17 : (has_escape && ch == escape) then
+            if h15 : state == 2 then
+              if h16 : (has_escape && ch == escape) then
                 prev_state := 2
                 state := 4
               else
                 let mut is_dq : Bool := false
-                if h18 : (has_quote && ch == quote) then
-                  if h19 : (doublequote && (idx + 1) < len_row) then
-                    if h20 : line_bytes[(idx + 1)]! == quote then
+                if h17 : (has_quote && ch == quote) then
+                  if h18 : (doublequote && (idx + 1) < len_row) then
+                    if h19 : line_bytes[(idx + 1)]! == quote then
                       is_dq := true
-                if h21 : is_dq then
+                if h20 : is_dq then
                   cur := cur ++ [quote]
                   cur_len := cur_len + 1
                   step := 2
                 else
-                  if h22 : (has_quote && ch == quote) then
+                  if h21 : (has_quote && ch == quote) then
                     state := 3
                   else
                     cur := cur ++ [ch]
                     cur_len := (cur_len + 1)
             else
-              if h23 : state == 3 then
-                if h24 : ch == delim then
+              if h22 : state == 3 then
+                if h23 : ch == delim then
                   do_flush := true
                 else
-                  if h25 : (csv_is_ws ch) then
+                  if h24 : (csv_is_ws ch) then
                     step := 1
                   else
-                    if h26 : strict then
+                    if h25 : strict then
                       return (_err_result 2 quote)
                     return (_err_result 3 ch)
               else
                 cur := cur ++ [ch]
                 cur_len := (cur_len + 1)
                 state := prev_state
-        if h27 : do_flush then
+        if h26 : do_flush then
           out := out ++ [cur_len]
           fj := cur_start
           while fj < (cur).length do
             let f_elem : Int64 := cur[fj]!
             out := out ++ [f_elem]
             fj := (fj + 1)
-          if h28 : cur_len > field_limit then
+          if h27 : cur_len > field_limit then
             return (_err_result 1 field_limit)
           cur_start := (cur).length
           cur_len := 0
           state := 0
-        if h29 : cur_len > field_limit then
+        if h28 : cur_len > field_limit then
           return (_err_result 1 field_limit)
         idx := (idx + step)
-      if h30 : state == 2 then
-        if h31 : strict then
+      let end_err : Int64 := (if state == 2 then 4 else (if state == 4 then 5 else 0))
+      if h29 : end_err == 4 then
+        if h30 : strict then
           return (_err_result 4 0)
         let mut ends_with_esc : Bool := false
-        if h32 : (has_escape && len_row > 0) then
-          if h33 : line_bytes[(len_row - 1)]! == escape then
+        if h31 : (has_escape && len_row > 0) then
+          if h32 : line_bytes[(len_row - 1)]! == escape then
             ends_with_esc := true
-        if h34 : !(ends_with_esc) then
+        if h33 : !(ends_with_esc) then
           return (_err_result 4 0)
-      if h35 : state == 4 then
-        return (_err_result 5 0)
+      else
+        if h34 : end_err == 5 then
+          return (_err_result 5 0)
+        else
+          pure ()
       out := out ++ [cur_len]
       fj := cur_start
       while fj < (cur).length do
         let tail_elem : Int64 := cur[fj]!
         out := out ++ [tail_elem]
         fj := (fj + 1)
-      if h36 : cur_len > field_limit then
+      if h35 : cur_len > field_limit then
         return (_err_result 1 field_limit)
       return out)
 

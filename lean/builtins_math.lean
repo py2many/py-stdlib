@@ -56,14 +56,21 @@ def divmod_q (a : Int64) (b : Int64) : Int64 :=
         return zero
       let q : Int64 := (a / b)
       let r : Int64 := (a - (q * b))
+      let mut adj : Int64 := 0
       if h2 : r != zero then
-        if h3 : (r < zero && b > zero) then
-          let qm1 : Int64 := (q - one)
-          return qm1
-        if h4 : (r > zero && b < zero) then
-          let qm2 : Int64 := (q - one)
-          return qm2
-      return q)
+        let r_pos : Int64 := (if r > zero then 1 else 0)
+        let b_pos : Int64 := (if b > zero then 1 else 0)
+        if h3 : r_pos == 0 then
+          if h4 : b_pos == 1 then
+            adj := one
+          else
+            adj := zero
+        else
+          if h5 : b_pos == 0 then
+            adj := one
+          else
+            adj := zero
+      return (q - adj))
 
 def divmod_r (a : Int64) (b : Int64) : Int64 :=
   Id.run
@@ -124,18 +131,23 @@ def round_half_even_i64 (num : Int64) (den : Int64) : Int64 :=
       let q : Int64 := (divmod_q num den)
       let r : Int64 := (num - (q * den))
       let twice_r : Int64 := (two * r)
+      let mut cmp_tag : Int64 := 0
       if h2 : twice_r < den then
-        return q
+        cmp_tag := 1
       else
         if h3 : twice_r > den then
-          let qp : Int64 := (q + one)
-          return qp
+          cmp_tag := 2
+      let parity : Int64 := (divmod_r q two)
+      if h4 : cmp_tag == 1 then
+        return q
+      else
+        if h5 : cmp_tag == 2 then
+          return (q + one)
         else
-          if h4 : (divmod_r q two) == zero then
+          if h6 : parity == 0 then
             return q
           else
-            let qp2 : Int64 := (q + one)
-            return qp2)
+            return (q + one))
 
 theorem abs_nonneg_cases :
     (((abs_i64 (0 - 7)) == 7 && (abs_i64 7) == 7 && (abs_i64 0) == 0 && (abs_i64 (0 - 100)) ≥ 0)) = true := by

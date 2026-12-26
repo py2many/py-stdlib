@@ -28,7 +28,7 @@ spy/*.py (Static Py) ──┤
 
 ### Key Features
 
-* **JS-like arrow lambdas** (`spy-ast`): Used throughout `spy/*.py` for dependent-type predicates (`Year = Annotated[int, y -> 1 <= y <= 9999]`) and higher-order closures (`(acc, x) -> acc + x`).
+* **JS-like arrow lambdas & nested `match` expressions** (`spy-ast`): Used throughout `spy/*.py` for dependent-type predicates (`Year = Annotated[int, y -> 1 <= y <= 9999]`), higher-order closures (`(acc, x) -> acc + x`), and succinct nested `match` dispatch (with single-character literal patterns like `'\\'` and `'*'`, compiling directly to native Rust `match` expressions).
 * **Dependent types & contracts**: **38** `Annotated` refinement types and **33** `CHECKER.pre`/`CHECKER.post`/`CHECKER.invariant` specs compiled to Lean 4 subtypes and discharged by `omega`, `decide`, and `native_decide`.
 * **Formal verification in Lean 4**: **15 / 15** Static Python modules verify cleanly via `lake build` with **85 theorems** and zero `sorry`s — including full 32-byte FIPS 180-4 SHA-256 NIST vectors, RFC 8259 JSON round-trips, CSV state-machine rules, Thompson NFA regex invariants, ISO-8601 calendar & `timedelta` normalization, ring-buffer `deque` / bounded `lru_cache` bounds, and path/glob matching.
 * **Single Rust `cdylib` + `cffi` FFI**: Pure Rust `std`-only crate in `rust/` exposing **141** `extern "C"` symbols with explicit `ByteBuf` ownership/freeing (no CPython C-API, no C++ `std::regex` ReDoS).

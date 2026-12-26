@@ -84,11 +84,12 @@ def product_coords_i64 (sizes : List Nat) (idx : Nat) : List Nat :=
       while i > 0 do
         i := (i - 1)
         let sz : Nat := sizes[i]!
+        let digit : Nat := (if sz == 0 then 0 else (rem % sz))
         if h1 : sz == 0 then
-          rev := rev ++ [0]
+          rem := rem
         else
-          rev := rev ++ [(rem % sz)]
           rem := (rem / sz)
+        rev := rev ++ [digit]
       let mut out : List Nat := []
       let mut j : Nat := (rev).length
       while j > 0 do

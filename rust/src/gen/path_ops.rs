@@ -28,28 +28,33 @@ use std::collections;
 pub type ByteVal = i32;
 pub type NonNeg = i32;
 pub fn _is_slash(b: i64) -> bool {
-    return b == (47 as i64);
+    return match b {
+        47 => true,
+        _ => false,
+    };
 }
 
 pub fn _is_dot(b: i64) -> bool {
-    return b == (46 as i64);
+    return match b {
+        46 => true,
+        _ => false,
+    };
 }
 
 pub fn _is_dot_seg(bs: &Vec<i64>, start: i32, end_idx: i32) -> bool {
-    if (end_idx - start) != 1 {
-        return false;
-    }
-    return _is_dot(bs[start as usize]);
+    let seg_len: i32 = (end_idx - start);
+    return match seg_len {
+        1 => _is_dot(bs[start as usize]),
+        _ => false,
+    };
 }
 
 pub fn _is_dotdot_seg(bs: &Vec<i64>, start: i32, end_idx: i32) -> bool {
-    if (end_idx - start) != 2 {
-        return false;
-    }
-    if !(_is_dot(bs[start as usize])) {
-        return false;
-    }
-    return _is_dot(bs[(start + 1) as usize]);
+    let seg_len: i32 = (end_idx - start);
+    return match seg_len {
+        2 => _is_dot(bs[start as usize]) && _is_dot(bs[(start + 1) as usize]),
+        _ => false,
+    };
 }
 
 pub fn path_sep_cost(has_trailing_slash: bool, b_len: i32) -> i32 {
@@ -274,19 +279,27 @@ pub fn _find_class_end_plus1(pattern: &Vec<i64>, start: i32) -> i32 {
     if j >= plen {
         return 0;
     }
-    if pattern[j as usize] == (33 as i64) {
-        j += 1;
-    }
+    let p_bang: i64 = pattern[j as usize];
+    let skip_bang: i32 = match p_bang {
+        33 => 1,
+        _ => 0,
+    };
+    j += skip_bang;
     if j < plen {
-        if pattern[j as usize] == (93 as i64) {
-            j += 1;
-        }
+        let p_close: i64 = pattern[j as usize];
+        let skip_close: i32 = match p_close {
+            93 => 1,
+            _ => 0,
+        };
+        j += skip_close;
     }
     while j < plen {
-        if pattern[j as usize] == (93 as i64) {
+        let p_cur: i64 = pattern[j as usize];
+        if p_cur == (93 as i64) {
             return (j + 1);
+        } else {
+            j += 1;
         }
-        j += 1;
     }
     return 0;
 }
@@ -295,8 +308,12 @@ pub fn _match_char_class(pattern: &Vec<i64>, start: i32, close_idx: i32, ch: i64
     let mut negated: bool = false;
     let mut j: i32 = (start + 1);
     if j < close_idx {
-        if pattern[j as usize] == (33 as i64) {
-            negated = true;
+        let p_neg: i64 = pattern[j as usize];
+        negated = match p_neg {
+            33 => true,
+            _ => false,
+        };
+        if negated {
             j += 1;
         }
     }
@@ -304,7 +321,12 @@ pub fn _match_char_class(pattern: &Vec<i64>, start: i32, close_idx: i32, ch: i64
     while j < close_idx {
         let c1: i64 = pattern[j as usize];
         if (j + 2) < close_idx {
-            if pattern[(j + 1) as usize] == (45 as i64) {
+            let p_dash: i64 = pattern[(j + 1) as usize];
+            let is_range: bool = match p_dash {
+                45 => true,
+                _ => false,
+            };
+            if is_range {
                 let c2: i64 = pattern[(j + 2) as usize];
                 if ch >= c1 && ch <= c2 {
                     matched = true;
@@ -343,7 +365,13 @@ pub fn glob_match(pattern: &Vec<i64>, text: &Vec<i64>) -> bool {
     while pi < plen {
         let pb: i64 = pattern[pi as usize];
         let mut curr: Vec<bool> = vec![];
-        if pb == (42 as i64) {
+        let pb_kind: i32 = match pb {
+            42 => 1,
+            63 => 2,
+            91 => 3,
+            _ => 0,
+        };
+        if pb_kind == 1 {
             let p0: bool = prev[0 as usize];
             curr.push(p0);
             let mut tj: i32 = 1;
@@ -359,7 +387,7 @@ pub fn glob_match(pattern: &Vec<i64>, text: &Vec<i64>) -> bool {
             }
             pi += 1;
         } else {
-            if pb == (63 as i64) {
+            if pb_kind == 2 {
                 curr.push(false);
                 let mut tj2: i32 = 1;
                 while tj2 <= tlen {
@@ -369,10 +397,10 @@ pub fn glob_match(pattern: &Vec<i64>, text: &Vec<i64>) -> bool {
                 }
                 pi += 1;
             } else {
-                let mut close_p1: i32 = 0;
-                if pb == (91 as i64) {
-                    close_p1 = _find_class_end_plus1(pattern, pi);
-                }
+                let close_p1: i32 = match pb_kind {
+                    3 => _find_class_end_plus1(pattern, pi),
+                    _ => 0,
+                };
                 if close_p1 > 0 {
                     let close_idx: i32 = (close_p1 - 1);
                     curr.push(false);

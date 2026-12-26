@@ -56,14 +56,10 @@ pub fn lru_touch(keys: &Vec<i32>, idx: i32) -> Vec<i32> {
 }
 
 pub fn lru_will_evict(keys: &Vec<i32>, key: i32, capacity: i32) -> bool {
-    if capacity == 0 {
-        return false;
-    }
-    let idx: i32 = lru_find_key(keys, key);
-    if idx < (keys.len() as i32 as i32) {
-        return false;
-    }
-    return (keys.len() as i32 as i32) >= capacity;
+    return match capacity {
+        0 => false,
+        _ => lru_find_key(&keys, key) >= keys.len() as i32 && keys.len() as i32 >= capacity,
+    };
 }
 
 pub fn lru_insert(keys: &Vec<i32>, key: i32, capacity: i32) -> Vec<i32> {

@@ -10,14 +10,14 @@ ByteVal = Annotated[int, b -> 0 <= b <= 255]
 
 
 def is_ascii_ws(code: c_int64) -> bool:
-    return (
-        code == 32
-        or code == 9
-        or code == 10
-        or code == 13
-        or code == 11
-        or code == 12
-    )
+    return match code:
+        ' ': True
+        9: True
+        10: True
+        11: True
+        12: True
+        13: True
+        _: False
 
 
 def char_to_digit(code: c_int64, radix: c_int64) -> c_int64:
@@ -40,43 +40,33 @@ def char_to_digit(code: c_int64, radix: c_int64) -> c_int64:
 
 
 def _is_prefix_pair(b0: c_int64, b1: c_int64, radix: c_int64) -> bool:
-    if b0 != 48:
-        return False
-    if radix == 16:
-        if b1 == 120:
-            return True
-        if b1 == 88:
-            return True
-        return False
-    if radix == 2:
-        if b1 == 98:
-            return True
-        if b1 == 66:
-            return True
-        return False
-    if radix == 8:
-        if b1 == 111:
-            return True
-        if b1 == 79:
-            return True
-        return False
-    return False
+    return match b0:
+        '0': match radix:
+            16: match b1:
+                'x': True
+                'X': True
+                _: False
+            2: match b1:
+                'b': True
+                'B': True
+                _: False
+            8: match b1:
+                'o': True
+                'O': True
+                _: False
+            _: False
+        _: False
 
 
 def _is_prefix_char(ch: c_int64) -> bool:
-    if ch == 120:
-        return True
-    if ch == 88:
-        return True
-    if ch == 98:
-        return True
-    if ch == 66:
-        return True
-    if ch == 111:
-        return True
-    if ch == 79:
-        return True
-    return False
+    return match ch:
+        'x': True
+        'X': True
+        'b': True
+        'B': True
+        'o': True
+        'O': True
+        _: False
 
 
 def parse_int_valid(codes: List[c_int64], radix: c_int64) -> bool:
@@ -89,7 +79,12 @@ def parse_int_valid(codes: List[c_int64], radix: c_int64) -> bool:
         end = end - 1
     if i >= end:
         return False
-    if codes[i] == 43 or codes[i] == 45:
+    ch_s: c_int64 = codes[i]
+    is_sign: int = match ch_s:
+        '+': 1
+        '-': 1
+        _: 0
+    if is_sign == 1:
         i = i + 1
         if i >= end:
             return False
@@ -135,12 +130,16 @@ def parse_int_radix(codes: List[c_int64], radix: c_int64) -> c_int64:
     while end > i and is_ascii_ws(codes[end - 1]):
         end = end - 1
     neg: bool = False
-    if i < end and codes[i] == 45:
-        neg = True
-        i = i + 1
-    else:
-        if i < end and codes[i] == 43:
-            i = i + 1
+    if i < end:
+        ch0: c_int64 = codes[i]
+        sign_step: int = match ch0:
+            '-': 1
+            '+': 1
+            _: 0
+        neg = match ch0:
+            '-': True
+            _: False
+        i = i + sign_step
     if i + 1 < end:
         if _is_prefix_pair(codes[i], codes[i + 1], radix):
             i = i + 2
@@ -162,49 +161,67 @@ def _is_cont(b: c_int64) -> bool:
     return b >= 128 and b <= 191
 
 
+def _utf8_seq_len(b0: c_int64) -> int:
+    if b0 >= 0 and b0 <= 127:
+        return 1
+    if b0 >= 194 and b0 <= 223:
+        return 2
+    if b0 >= 224 and b0 <= 239:
+        return 3
+    if b0 >= 240 and b0 <= 244:
+        return 4
+    return 0
+
+
+def _utf8_c1_ok(b0: c_int64, c1: c_int64) -> bool:
+    if not _is_cont(c1):
+        return False
+    return match b0:
+        224: c1 >= 160
+        237: c1 < 160
+        _: True
+
+
+def _utf8_d1_ok(b0: c_int64, d1: c_int64) -> bool:
+    if not _is_cont(d1):
+        return False
+    return match b0:
+        240: d1 >= 144
+        244: d1 < 144
+        _: True
+
+
 def validate_utf8(bs: List[c_int64]) -> bool:
     n: int = len(bs)
     i: int = 0
     while i < n:
         b0: c_int64 = bs[i]
-        if b0 < 0 or b0 > 255:
-            return False
-        if b0 <= 127:
-            i = i + 1
-        else:
-            if b0 >= 194 and b0 <= 223:
+        seq_len: int = _utf8_seq_len(b0)
+        match seq_len:
+            1:
+                i = i + 1
+            2:
                 if i + 1 >= n or not _is_cont(bs[i + 1]):
                     return False
                 i = i + 2
-            else:
-                if b0 >= 224 and b0 <= 239:
-                    if i + 2 >= n:
-                        return False
-                    c1: c_int64 = bs[i + 1]
-                    c2: c_int64 = bs[i + 2]
-                    if not _is_cont(c1) or not _is_cont(c2):
-                        return False
-                    if b0 == 224 and c1 < 160:
-                        return False
-                    if b0 == 237 and c1 >= 160:
-                        return False
-                    i = i + 3
-                else:
-                    if b0 >= 240 and b0 <= 244:
-                        if i + 3 >= n:
-                            return False
-                        d1: c_int64 = bs[i + 1]
-                        d2: c_int64 = bs[i + 2]
-                        d3: c_int64 = bs[i + 3]
-                        if not _is_cont(d1) or not _is_cont(d2) or not _is_cont(d3):
-                            return False
-                        if b0 == 240 and d1 < 144:
-                            return False
-                        if b0 == 244 and d1 >= 144:
-                            return False
-                        i = i + 4
-                    else:
-                        return False
+            3:
+                if i + 2 >= n:
+                    return False
+                if not _utf8_c1_ok(b0, bs[i + 1]) or not _is_cont(bs[i + 2]):
+                    return False
+                i = i + 3
+            4:
+                if i + 3 >= n:
+                    return False
+                if (
+                    not _utf8_d1_ok(b0, bs[i + 1])
+                    or not _is_cont(bs[i + 2])
+                    or not _is_cont(bs[i + 3])
+                ):
+                    return False
+                i = i + 4
+            _:
+                return False
     return True
 
 

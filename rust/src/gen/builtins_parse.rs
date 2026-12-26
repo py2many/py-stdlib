@@ -28,7 +28,15 @@ use std::collections;
 pub type Radix = i32;
 pub type ByteVal = i32;
 pub fn is_ascii_ws(code: i64) -> bool {
-    return code == 32 || code == 9 || code == 10 || code == 13 || code == 11 || code == 12;
+    return match code {
+        32 => true,
+        9 => true,
+        10 => true,
+        11 => true,
+        12 => true,
+        13 => true,
+        _ => false,
+    };
 }
 
 pub fn char_to_digit(code: i64, radix: i64) -> i64 {
@@ -55,59 +63,39 @@ pub fn char_to_digit(code: i64, radix: i64) -> i64 {
 }
 
 pub fn _is_prefix_pair(b0: i64, b1: i64, radix: i64) -> bool {
-    if b0 != (48 as i64) {
-        return false;
-    }
-    if radix == (16 as i64) {
-        if b1 == (120 as i64) {
-            return true;
-        }
-        if b1 == (88 as i64) {
-            return true;
-        }
-        return false;
-    }
-    if radix == (2 as i64) {
-        if b1 == (98 as i64) {
-            return true;
-        }
-        if b1 == (66 as i64) {
-            return true;
-        }
-        return false;
-    }
-    if radix == (8 as i64) {
-        if b1 == (111 as i64) {
-            return true;
-        }
-        if b1 == (79 as i64) {
-            return true;
-        }
-        return false;
-    }
-    return false;
+    return match b0 {
+        48 => match radix {
+            16 => match b1 {
+                120 => true,
+                88 => true,
+                _ => false,
+            },
+            2 => match b1 {
+                98 => true,
+                66 => true,
+                _ => false,
+            },
+            8 => match b1 {
+                111 => true,
+                79 => true,
+                _ => false,
+            },
+            _ => false,
+        },
+        _ => false,
+    };
 }
 
 pub fn _is_prefix_char(ch: i64) -> bool {
-    if ch == (120 as i64) {
-        return true;
-    }
-    if ch == (88 as i64) {
-        return true;
-    }
-    if ch == (98 as i64) {
-        return true;
-    }
-    if ch == (66 as i64) {
-        return true;
-    }
-    if ch == (111 as i64) {
-        return true;
-    }
-    if ch == (79 as i64) {
-        return true;
-    }
-    return false;
+    return match ch {
+        120 => true,
+        88 => true,
+        98 => true,
+        66 => true,
+        111 => true,
+        79 => true,
+        _ => false,
+    };
 }
 
 pub fn parse_int_valid(codes: &Vec<i64>, radix: i64) -> bool {
@@ -123,7 +111,13 @@ pub fn parse_int_valid(codes: &Vec<i64>, radix: i64) -> bool {
     if i >= end {
         return false;
     }
-    if codes[i as usize] == 43 || codes[i as usize] == 45 {
+    let ch_s: i64 = codes[i as usize];
+    let is_sign: i32 = match ch_s {
+        43 => 1,
+        45 => 1,
+        _ => 0,
+    };
+    if is_sign == 1 {
         i += 1;
         if i >= end {
             return false;
@@ -184,13 +178,18 @@ pub fn parse_int_radix(codes: &Vec<i64>, radix: i64) -> i64 {
         end -= 1;
     }
     let mut neg: bool = false;
-    if i < end && codes[i as usize] == 45 {
-        neg = true;
-        i += 1;
-    } else {
-        if i < end && codes[i as usize] == 43 {
-            i += 1;
-        }
+    if i < end {
+        let ch0: i64 = codes[i as usize];
+        let sign_step: i32 = match ch0 {
+            45 => 1,
+            43 => 1,
+            _ => 0,
+        };
+        neg = match ch0 {
+            45 => true,
+            _ => false,
+        };
+        i += sign_step;
     }
     if (i + 1) < end {
         if _is_prefix_pair(codes[i as usize], codes[(i + 1) as usize], radix) {
@@ -219,54 +218,77 @@ pub fn _is_cont(b: i64) -> bool {
     return b >= 128 && b <= 191;
 }
 
+pub fn _utf8_seq_len(b0: i64) -> i32 {
+    if b0 >= 0 && b0 <= 127 {
+        return 1;
+    }
+    if b0 >= 194 && b0 <= 223 {
+        return 2;
+    }
+    if b0 >= 224 && b0 <= 239 {
+        return 3;
+    }
+    if b0 >= 240 && b0 <= 244 {
+        return 4;
+    }
+    return 0;
+}
+
+pub fn _utf8_c1_ok(b0: i64, c1: i64) -> bool {
+    if !(_is_cont(c1)) {
+        return false;
+    }
+    return match b0 {
+        224 => c1 >= (160 as i64),
+        237 => c1 < (160 as i64),
+        _ => true,
+    };
+}
+
+pub fn _utf8_d1_ok(b0: i64, d1: i64) -> bool {
+    if !(_is_cont(d1)) {
+        return false;
+    }
+    return match b0 {
+        240 => d1 >= (144 as i64),
+        244 => d1 < (144 as i64),
+        _ => true,
+    };
+}
+
 pub fn validate_utf8(bs: &Vec<i64>) -> bool {
     let n: i32 = bs.len() as i32;
     let mut i: i32 = 0;
     while i < n {
         let b0: i64 = bs[i as usize];
-        if b0 < 0 || b0 > 255 {
-            return false;
-        }
-        if b0 <= (127 as i64) {
+        let seq_len: i32 = _utf8_seq_len(b0);
+        if seq_len == 1 {
             i += 1;
         } else {
-            if b0 >= 194 && b0 <= 223 {
+            if seq_len == 2 {
                 if (i + 1) >= n || !(_is_cont(bs[(i + 1) as usize])) {
                     return false;
                 }
                 i += 2;
             } else {
-                if b0 >= 224 && b0 <= 239 {
+                if seq_len == 3 {
                     if (i + 2) >= n {
                         return false;
                     }
-                    let c1: i64 = bs[(i + 1) as usize];
-                    let c2: i64 = bs[(i + 2) as usize];
-                    if !(_is_cont(c1)) || !(_is_cont(c2)) {
-                        return false;
-                    }
-                    if b0 == 224 && c1 < 160 {
-                        return false;
-                    }
-                    if b0 == 237 && c1 >= 160 {
+                    if !(_utf8_c1_ok(b0, bs[(i + 1) as usize])) || !(_is_cont(bs[(i + 2) as usize]))
+                    {
                         return false;
                     }
                     i += 3;
                 } else {
-                    if b0 >= 240 && b0 <= 244 {
+                    if seq_len == 4 {
                         if (i + 3) >= n {
                             return false;
                         }
-                        let d1: i64 = bs[(i + 1) as usize];
-                        let d2: i64 = bs[(i + 2) as usize];
-                        let d3: i64 = bs[(i + 3) as usize];
-                        if !(_is_cont(d1)) || !(_is_cont(d2)) || !(_is_cont(d3)) {
-                            return false;
-                        }
-                        if b0 == 240 && d1 < 144 {
-                            return false;
-                        }
-                        if b0 == 244 && d1 >= 144 {
+                        if !(_utf8_d1_ok(b0, bs[(i + 1) as usize]))
+                            || !(_is_cont(bs[(i + 2) as usize]))
+                            || !(_is_cont(bs[(i + 3) as usize]))
+                        {
                             return false;
                         }
                         i += 4;

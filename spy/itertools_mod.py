@@ -68,11 +68,13 @@ def product_coords_i64(sizes: List[int], idx: int) -> List[int]:
     while i > 0:
         i = i - 1
         sz: int = sizes[i]
-        if sz == 0:
-            rev.append(0)
-        else:
-            rev.append(rem % sz)
-            rem = rem // sz
+        digit: int = match sz:
+            0: 0
+            _: rem % sz
+        rem = match sz:
+            0: rem
+            _: rem // sz
+        rev.append(digit)
     out: List[int] = []
     j: int = len(rev)
     while j > 0:

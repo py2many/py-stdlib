@@ -57,14 +57,18 @@ def divmod_q(a: c_int64, b: c_int64) -> c_int64:
         return zero
     q: c_int64 = a // b
     r: c_int64 = a - q * b
+    adj: c_int64 = 0
     if r != zero:
-        if r < zero and b > zero:
-            qm1: c_int64 = q - one
-            return qm1
-        if r > zero and b < zero:
-            qm2: c_int64 = q - one
-            return qm2
-    return q
+        r_pos: c_int64 = 1 if r > zero else 0
+        b_pos: c_int64 = 1 if b > zero else 0
+        adj = match r_pos:
+            0: match b_pos:
+                1: one
+                _: zero
+            _: match b_pos:
+                0: one
+                _: zero
+    return q - adj
 
 
 def divmod_r(a: c_int64, b: c_int64) -> c_int64:
@@ -121,18 +125,19 @@ def round_half_even_i64(num: c_int64, den: c_int64) -> c_int64:
     q: c_int64 = divmod_q(num, den)
     r: c_int64 = num - q * den
     twice_r: c_int64 = two * r
+    cmp_tag: c_int64 = 0
     if twice_r < den:
-        return q
+        cmp_tag = 1
     else:
         if twice_r > den:
-            qp: c_int64 = q + one
-            return qp
-        else:
-            if divmod_r(q, two) == zero:
-                return q
-            else:
-                qp2: c_int64 = q + one
-                return qp2
+            cmp_tag = 2
+    parity: c_int64 = divmod_r(q, two)
+    return match cmp_tag:
+        1: q
+        2: q + one
+        _: match parity:
+            0: q
+            _: q + one
 
 
 # ── Lean 4 verification lemmas ──────────────────────────────────

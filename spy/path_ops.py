@@ -11,25 +11,29 @@ NonNeg = Annotated[int, n -> n >= 0]
 
 
 def _is_slash(b: c_int64) -> bool:
-    return b == 47
+    return match b:
+        '/': True
+        _: False
 
 
 def _is_dot(b: c_int64) -> bool:
-    return b == 46
+    return match b:
+        '.': True
+        _: False
 
 
 def _is_dot_seg(bs: List[c_int64], start: int, end_idx: int) -> bool:
-    if end_idx - start != 1:
-        return False
-    return _is_dot(bs[start])
+    seg_len: int = end_idx - start
+    return match seg_len:
+        1: _is_dot(bs[start])
+        _: False
 
 
 def _is_dotdot_seg(bs: List[c_int64], start: int, end_idx: int) -> bool:
-    if end_idx - start != 2:
-        return False
-    if not _is_dot(bs[start]):
-        return False
-    return _is_dot(bs[start + 1])
+    seg_len: int = end_idx - start
+    return match seg_len:
+        2: _is_dot(bs[start]) and _is_dot(bs[start + 1])
+        _: False
 
 
 def path_sep_cost(has_trailing_slash: bool, b_len: int) -> int:
@@ -221,15 +225,24 @@ def _find_class_end_plus1(pattern: List[c_int64], start: int) -> int:
     j: int = start + 1
     if j >= plen:
         return 0
-    if pattern[j] == 33:
-        j = j + 1
+    p_bang: c_int64 = pattern[j]
+    skip_bang: int = match p_bang:
+        '!': 1
+        _: 0
+    j = j + skip_bang
     if j < plen:
-        if pattern[j] == 93:
-            j = j + 1
+        p_close: c_int64 = pattern[j]
+        skip_close: int = match p_close:
+            ']': 1
+            _: 0
+        j = j + skip_close
     while j < plen:
-        if pattern[j] == 93:
-            return j + 1
-        j = j + 1
+        p_cur: c_int64 = pattern[j]
+        match p_cur:
+            ']':
+                return j + 1
+            _:
+                j = j + 1
     return 0
 
 
@@ -239,14 +252,21 @@ def _match_char_class(
     negated: bool = False
     j: int = start + 1
     if j < close_idx:
-        if pattern[j] == 33:
-            negated = True
+        p_neg: c_int64 = pattern[j]
+        negated = match p_neg:
+            '!': True
+            _: False
+        if negated:
             j = j + 1
     matched: bool = False
     while j < close_idx:
         c1: c_int64 = pattern[j]
         if j + 2 < close_idx:
-            if pattern[j + 1] == 45:
+            p_dash: c_int64 = pattern[j + 1]
+            is_range: bool = match p_dash:
+                '-': True
+                _: False
+            if is_range:
                 c2: c_int64 = pattern[j + 2]
                 if ch >= c1 and ch <= c2:
                     matched = True
@@ -279,21 +299,26 @@ def glob_match(pattern: List[c_int64], text: List[c_int64]) -> bool:
     while pi < plen:
         pb: c_int64 = pattern[pi]
         curr: List[bool] = []
-        if pb == 42:
-            p0: bool = prev[0]
-            curr.append(p0)
-            tj: int = 1
-            while tj <= tlen:
-                pv: bool = prev[tj]
-                cv: bool = curr[tj - 1]
-                if pv:
-                    curr.append(True)
-                else:
-                    curr.append(cv)
-                tj = tj + 1
-            pi = pi + 1
-        else:
-            if pb == 63:
+        pb_kind: int = match pb:
+            '*': 1
+            '?': 2
+            '[': 3
+            _: 0
+        match pb_kind:
+            1:
+                p0: bool = prev[0]
+                curr.append(p0)
+                tj: int = 1
+                while tj <= tlen:
+                    pv: bool = prev[tj]
+                    cv: bool = curr[tj - 1]
+                    if pv:
+                        curr.append(True)
+                    else:
+                        curr.append(cv)
+                    tj = tj + 1
+                pi = pi + 1
+            2:
                 curr.append(False)
                 tj2: int = 1
                 while tj2 <= tlen:
@@ -301,10 +326,10 @@ def glob_match(pattern: List[c_int64], text: List[c_int64]) -> bool:
                     curr.append(pv2)
                     tj2 = tj2 + 1
                 pi = pi + 1
-            else:
-                close_p1: int = 0
-                if pb == 91:
-                    close_p1 = _find_class_end_plus1(pattern, pi)
+            _:
+                close_p1: int = match pb_kind:
+                    3: _find_class_end_plus1(pattern, pi)
+                    _: 0
                 if close_p1 > 0:
                     close_idx: int = close_p1 - 1
                     curr.append(False)

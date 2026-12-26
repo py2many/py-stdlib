@@ -54,10 +54,10 @@ pub fn deque_push_len(cur_len: i32, maxlen: i32) -> i32 {
 }
 
 pub fn deque_pop_len(cur_len: i32) -> i32 {
-    if cur_len == 0 {
-        return 0;
-    }
-    return (cur_len - 1);
+    return match cur_len {
+        0 => 0,
+        _ => (cur_len - 1),
+    };
 }
 
 pub fn deque_is_full(cur_len: i32, maxlen: i32) -> bool {

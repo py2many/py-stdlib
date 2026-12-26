@@ -7,26 +7,38 @@ def NonNeg :=
   { n : Nat // n ≥ 0 }
 
 def _is_slash (b : Int64) : Bool :=
-  b == 47
+  Id.run
+    (do
+      if h1 : b == 47 then
+        return true
+      else
+        return false)
 
 def _is_dot (b : Int64) : Bool :=
-  b == 46
+  Id.run
+    (do
+      if h1 : b == 46 then
+        return true
+      else
+        return false)
 
 def _is_dot_seg (bs : List Int64) (start : Nat) (end_idx : Nat) : Bool :=
   Id.run
     (do
-      if h1 : (end_idx - start) != 1 then
-        return false
-      return (_is_dot bs[start]!))
+      let seg_len : Nat := (end_idx - start)
+      if h1 : seg_len == 1 then
+        return (_is_dot bs[start]!)
+      else
+        return false)
 
 def _is_dotdot_seg (bs : List Int64) (start : Nat) (end_idx : Nat) : Bool :=
   Id.run
     (do
-      if h1 : (end_idx - start) != 2 then
-        return false
-      if h2 : !((_is_dot bs[start]!)) then
-        return false
-      return (_is_dot bs[(start + 1)]!))
+      let seg_len : Nat := (end_idx - start)
+      if h1 : seg_len == 2 then
+        return ((_is_dot bs[start]!) && (_is_dot bs[(start + 1)]!))
+      else
+        return false)
 
 def path_sep_cost (has_trailing_slash : Bool) (b_len : Nat) (pre : b_len ≥ 0) : { r : Nat // (r ≥ 0 ∧ r ≤ 1) } :=
   Id.run
@@ -232,15 +244,19 @@ def _find_class_end_plus1 (pattern : List Int64) (start : Nat) : Nat :=
       let mut j : Nat := (start + 1)
       if h1 : j ≥ plen then
         return 0
-      if h2 : pattern[j]! == 33 then
-        j := (j + 1)
-      if h3 : j < plen then
-        if h4 : pattern[j]! == 93 then
-          j := (j + 1)
+      let p_bang : Int64 := pattern[j]!
+      let skip_bang : Nat := (if p_bang == 33 then 1 else 0)
+      j := (j + skip_bang)
+      if h2 : j < plen then
+        let p_close : Int64 := pattern[j]!
+        let skip_close : Nat := (if p_close == 93 then 1 else 0)
+        j := (j + skip_close)
       while j < plen do
-        if h5 : pattern[j]! == 93 then
+        let p_cur : Int64 := pattern[j]!
+        if h3 : p_cur == 93 then
           return (j + 1)
-        j := (j + 1)
+        else
+          j := (j + 1)
       return 0)
 
 def _match_char_class (pattern : List Int64) (start : Nat) (close_idx : Nat) (ch : Int64) : Bool :=
@@ -249,27 +265,33 @@ def _match_char_class (pattern : List Int64) (start : Nat) (close_idx : Nat) (ch
       let mut negated : Bool := false
       let mut j : Nat := (start + 1)
       if h1 : j < close_idx then
-        if h2 : pattern[j]! == 33 then
+        let p_neg : Int64 := pattern[j]!
+        if h2 : p_neg == 33 then
           negated := true
+        else
+          negated := false
+        if h3 : negated then
           j := (j + 1)
       let mut matched : Bool := false
       while j < close_idx do
         let c1 : Int64 := pattern[j]!
-        if h3 : (j + 2) < close_idx then
-          if h4 : pattern[(j + 1)]! == 45 then
+        if h4 : (j + 2) < close_idx then
+          let p_dash : Int64 := pattern[(j + 1)]!
+          let is_range : Bool := (if p_dash == 45 then true else false)
+          if h5 : is_range then
             let c2 : Int64 := pattern[(j + 2)]!
-            if h5 : (ch ≥ c1 && ch ≤ c2) then
+            if h6 : (ch ≥ c1 && ch ≤ c2) then
               matched := true
             j := (j + 3)
           else
-            if h6 : ch == c1 then
+            if h7 : ch == c1 then
               matched := true
             j := (j + 1)
         else
-          if h7 : ch == c1 then
+          if h8 : ch == c1 then
             matched := true
           j := (j + 1)
-      if h8 : negated then
+      if h9 : negated then
         return !(matched)
       return matched)
 
@@ -288,7 +310,8 @@ def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).lengt
       while pi < plen do
         let pb : Int64 := pattern[pi]!
         let mut curr : List Bool := []
-        if h1 : pb == 42 then
+        let pb_kind : Nat := (if pb == 42 then 1 else (if pb == 63 then 2 else (if pb == 91 then 3 else 0)))
+        if h1 : pb_kind == 1 then
           let p0 : Bool := prev[0]!
           curr := curr ++ [p0]
           let mut tj : Nat := 1
@@ -302,7 +325,7 @@ def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).lengt
             tj := (tj + 1)
           pi := (pi + 1)
         else
-          if h3 : pb == 63 then
+          if h3 : pb_kind == 2 then
             curr := curr ++ [false]
             let mut tj2 : Nat := 1
             while tj2 ≤ tlen do
@@ -311,16 +334,14 @@ def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).lengt
               tj2 := (tj2 + 1)
             pi := (pi + 1)
           else
-            let mut close_p1 : Nat := 0
-            if h4 : pb == 91 then
-              close_p1 := (_find_class_end_plus1 pattern pi)
-            if h5 : close_p1 > 0 then
+            let close_p1 : Nat := (if pb_kind == 3 then (_find_class_end_plus1 pattern pi) else 0)
+            if h4 : close_p1 > 0 then
               let close_idx : Nat := (close_p1 - 1)
               curr := curr ++ [false]
               let mut tj3 : Nat := 1
               while tj3 ≤ tlen do
                 let pv3 : Bool := prev[(tj3 - 1)]!
-                if h6 : pv3 then
+                if h5 : pv3 then
                   curr := curr ++ [(_match_char_class pattern pi close_idx text[(tj3 - 1)]!)]
                 else
                   curr := curr ++ [false]
@@ -331,7 +352,7 @@ def glob_match (pattern : List Int64) (text : List Int64) (pre : (pattern).lengt
               let mut tj4 : Nat := 1
               while tj4 ≤ tlen do
                 let pv4 : Bool := prev[(tj4 - 1)]!
-                if h7 : pv4 then
+                if h6 : pv4 then
                   curr := curr ++ [(eq_b text[(tj4 - 1)]! pb)]
                 else
                   curr := curr ++ [false]
