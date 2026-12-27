@@ -53,6 +53,18 @@ _CSV_CDEF = """
         const uint8_t* term_ptr,
         size_t term_len
     );
+    ByteBuf py_csv_escape_field(
+        const uint8_t* field_ptr,
+        size_t field_len,
+        uint64_t delim,
+        uint64_t quote,
+        uint64_t escape,
+        bool doublequote,
+        uint64_t quoting,
+        bool is_numeric,
+        const uint8_t* term_ptr,
+        size_t term_len
+    );
 """
 
 _ffi, _lib = load_rust_ffi(_CSV_CDEF)
@@ -530,12 +542,18 @@ class writer:
                 "quotechar must be a character if quoting is not QUOTE_NONE for writer"
             )
 
-    def writerow(self, row: _Row) -> None:
+    def writerow(self, row: _Row) -> Any:
         d = self.dialect
         delim_code = ord(d.delimiter)
         quote_code = ord(d.quotechar) if d.quotechar is not None else -1
         escape_code = ord(d.escapechar) if d.escapechar is not None else -1
         term_bytes = d.lineterminator.encode("utf-8")
+        use_verified_bytes = (
+            delim_code < 128
+            and (quote_code < 128)
+            and (escape_code < 128)
+            and all(b < 128 for b in term_bytes)
+        )
 
         processed_fields: List[str] = []
         for field_obj in row:
@@ -556,24 +574,40 @@ class writer:
                 is_numeric = False
 
             fb = field_str.encode("utf-8")
-            buf = _lib.py_csv_format_field(  # type: ignore[attr-defined]
-                fb,
-                len(fb),
-                delim_code,
-                quote_code,
-                escape_code,
-                bool(d.doublequote),
-                int(d.quoting),
-                bool(is_numeric),
-                term_bytes,
-                len(term_bytes),
-            )
+            if use_verified_bytes:
+                q_u64 = quote_code if quote_code >= 0 else 256
+                e_u64 = escape_code if escape_code >= 0 else 256
+                buf = _lib.py_csv_escape_field(  # type: ignore[attr-defined]
+                    fb,
+                    len(fb),
+                    delim_code,
+                    q_u64,
+                    e_u64,
+                    bool(d.doublequote),
+                    int(d.quoting),
+                    bool(is_numeric),
+                    term_bytes,
+                    len(term_bytes),
+                )
+            else:
+                buf = _lib.py_csv_format_field(  # type: ignore[attr-defined]
+                    fb,
+                    len(fb),
+                    delim_code,
+                    quote_code,
+                    escape_code,
+                    bool(d.doublequote),
+                    int(d.quoting),
+                    bool(is_numeric),
+                    term_bytes,
+                    len(term_bytes),
+                )
             data, err = take_buf(_ffi, _lib, buf)
             if err != 0:
-                raise Error(data.decode("utf-8", "replace"))
+                raise Error(data.decode("utf-8", errors="replace"))
             processed_fields.append(data.decode("utf-8"))
 
-        self.csvfile.write(d.delimiter.join(processed_fields) + d.lineterminator)
+        return self.csvfile.write(d.delimiter.join(processed_fields) + d.lineterminator)
 
     def writerows(self, rows: Iterable[_Row]) -> None:
         for row in rows:

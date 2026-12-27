@@ -22,16 +22,33 @@ SLICE_OUT_DIR = ROOT / "rust" / "target" / "slices"
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("Usage: build_ffi_slice.py <slice_name> [gen_mod ...]", file=sys.stderr)
+    argv = sys.argv[1:]
+    extra_ffis: list[str] = []
+    positional: list[str] = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--extra-ffi" and i + 1 < len(argv):
+            extra_ffis.append(argv[i + 1])
+            i += 2
+        else:
+            positional.append(argv[i])
+            i += 1
+
+    if len(positional) < 1:
+        print(
+            "Usage: build_ffi_slice.py [--extra-ffi <ffi_mod>] <slice_name> [gen_mod ...]",
+            file=sys.stderr,
+        )
         return 2
 
-    slice_name = sys.argv[1]
-    gen_mods = sys.argv[2:]
-    ffi_file = RUST_SRC / "ffi" / f"{slice_name}.rs"
-    if not ffi_file.exists():
-        print(f"FFI slice not found: {ffi_file}", file=sys.stderr)
-        return 1
+    slice_name = positional[0]
+    gen_mods = positional[1:]
+    ffi_names = [slice_name] + [f for f in extra_ffis if f != slice_name]
+    for fn in ffi_names:
+        ffi_file = RUST_SRC / "ffi" / f"{fn}.rs"
+        if not ffi_file.exists():
+            print(f"FFI slice not found: {ffi_file}", file=sys.stderr)
+            return 1
 
     SLICE_OUT_DIR.mkdir(parents=True, exist_ok=True)
     ext = (
@@ -47,7 +64,10 @@ def main() -> int:
         for m in gen_mods
     )
     common_rs = (RUST_SRC / "ffi" / "common.rs").as_posix()
-    slice_rs = ffi_file.as_posix()
+    ffi_decls = "\n".join(
+        f'    #[path = "{(RUST_SRC / "ffi" / f"{fn}.rs").as_posix()}"]\n    pub mod {fn};\n    pub use {fn}::*;'
+        for fn in ffi_names
+    )
 
     crate_src = f"""#![allow(dead_code)]
 pub mod gen {{
@@ -57,9 +77,7 @@ pub mod ffi {{
     #[path = "{common_rs}"]
     pub mod common;
     pub use common::*;
-    #[path = "{slice_rs}"]
-    pub mod {slice_name};
-    pub use {slice_name}::*;
+{ffi_decls}
 }}
 pub use ffi::*;
 """
