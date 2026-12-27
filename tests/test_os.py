@@ -169,3 +169,96 @@ def test_os_errors():
             rmdir(missing)
         with pytest.raises(FileNotFoundError):
             listdir(missing)
+
+
+# ── Differential tests for Wave 2 os.path APIs ────────────────────────────
+
+
+def test_os_path_join_differential():
+    from stdlib import os as st_os
+
+    cases = [
+        ("a", "b"),
+        ("a/", "b"),
+        ("/a", "/b"),
+        ("a", "b", "c"),
+        ("", "b"),
+        ("a", ""),
+        ("/", "a"),
+        ("a/b", "", "c"),
+    ]
+    for args in cases:
+        assert st_os.path.join(*args) == os.path.join(*args)
+    assert st_os.path.sep == os.path.sep == "/"
+
+
+def test_os_path_splitext_differential():
+    from stdlib import os as st_os
+
+    cases = [
+        "",
+        "foo",
+        "foo.py",
+        "foo.tar.gz",
+        ".bashrc",
+        "..bashrc",
+        ".foo.bar",
+        "/a.b/c",
+        "/a.b/.c",
+        "/a.b/.c.d",
+        "a/b/c.",
+        "a/b/..",
+        b"dir/file.bin",
+        b".hidden",
+    ]
+    for p in cases:
+        assert st_os.path.splitext(p) == os.path.splitext(p)
+
+
+def test_os_path_dirname_basename_split_normpath():
+    from stdlib import os as st_os
+
+    cases = [
+        "",
+        "/",
+        "//",
+        "///",
+        "foo",
+        "/foo",
+        "/foo/",
+        "/a/b/c",
+        "a/b/c/",
+        "a//b/./c/../d",
+        "/a//b/../c",
+        "/..",
+        "a/..",
+        "a/../../b",
+    ]
+    for p in cases:
+        assert st_os.path.dirname(p) == os.path.dirname(p)
+        assert st_os.path.basename(p) == os.path.basename(p)
+        assert st_os.path.split(p) == os.path.split(p)
+        assert st_os.path.normpath(p) == os.path.normpath(p)
+        assert st_os.path.isabs(p) == os.path.isabs(p)
+
+
+def test_os_path_abspath_and_predicates():
+    from stdlib import os as st_os
+
+    for rel in (".", "foo", "a/b/../c", "/tmp", "/tmp/..", ""):
+        assert st_os.path.abspath(rel) == os.path.abspath(rel)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        f = os.path.join(tmpdir, "sample.txt")
+        with open(f, "w") as fh:
+            fh.write("ok")
+        assert st_os.path.exists(tmpdir) == os.path.exists(tmpdir) is True
+        assert st_os.path.isdir(tmpdir) == os.path.isdir(tmpdir) is True
+        assert st_os.path.isfile(tmpdir) == os.path.isfile(tmpdir) is False
+        assert st_os.path.exists(f) == os.path.exists(f) is True
+        assert st_os.path.isfile(f) == os.path.isfile(f) is True
+        assert st_os.path.isdir(f) == os.path.isdir(f) is False
+        missing = os.path.join(tmpdir, "nope")
+        assert st_os.path.exists(missing) is False
+        assert st_os.path.isfile(missing) is False
+        assert st_os.path.isdir(missing) is False

@@ -1,0 +1,43 @@
+
+Binary encoding, hashing, crypto & IDs (20)
+
+• base64: base64.b64encode(), base64.b64decode(), base64.urlsafe_b64encode(), base64.urlsafe_b64decode(), base64.b32encode(), base64.b32decode()
+• binascii: binascii.hexlify(), binascii.unhexlify(), binascii.crc32(), binascii.adler32()
+• hashlib+: hashlib.md5(), hashlib.sha1(), hashlib.sha512()
+• hmac & secrets: hmac.new(), hmac.compare_digest(), secrets.token_bytes(), secrets.token_hex()
+• uuid: uuid.UUID(), uuid.uuid4(), uuid.uuid5()
+
+Algorithms, data structures & binary packing (16)
+
+• bisect: bisect.bisect_left(), bisect.bisect_right(), bisect.insort_left(), bisect.insort_right()
+• heapq: heapq.heappush(), heapq.heappop(), heapq.heapify(), heapq.nlargest(), heapq.nsmallest()
+• struct: struct.pack(), struct.unpack(), struct.calcsize()
+• operator: operator.itemgetter(), operator.attrgetter(), operator.methodcaller(), operator.add()
+
+Math extended, statistics & exact numbers (16)
+
+• math+: math.gcd(), math.lcm(), math.comb(), math.perm(), math.factorial(), math.log(), math.exp(), math.isnan(), math.isinf()
+• statistics: statistics.mean(), statistics.median(), statistics.stdev(), statistics.variance(), statistics.mode()
+• fractions & decimal: fractions.Fraction(), decimal.Decimal()
+
+Text processing, diffing & pattern matching (15)
+
+• textwrap: textwrap.wrap(), textwrap.fill(), textwrap.dedent(), textwrap.indent(), textwrap.shorten()
+• difflib: difflib.SequenceMatcher(), difflib.unified_diff(), difflib.get_close_matches()
+• fnmatch: fnmatch.fnmatch(), fnmatch.fnmatchcase(), fnmatch.filter()
+• string & shlex: string.Template(), string.capwords(), shlex.split(), shlex.quote()
+
+Web, networking, config & serialization (16)
+
+• urllib.parse: urllib.parse.urlparse(), urllib.parse.urlunparse(), urllib.parse.urljoin(), urllib.parse.quote(), urllib.parse.unquote(), urllib.parse.urlencode(), urllib.parse.parse_qs()
+• ipaddress: ipaddress.ip_address(), ipaddress.ip_network(), ipaddress.IPv4Address(), ipaddress.IPv4Network()
+• tomllib & configparser: tomllib.loads(), tomllib.load(), configparser.ConfigParser()
+• csv+: csv.writer(), csv.DictWriter()
+
+Compression, filesystem, I/O, CLI & logging (17)
+
+• zlib: zlib.compress(), zlib.decompress()
+• glob & tempfile: glob.glob(), glob.iglob(), tempfile.NamedTemporaryFile(), tempfile.TemporaryDirectory(), tempfile.mkstemp(), tempfile.gettempdir()
+• io: io.StringIO(), io.BytesIO()
+• argparse & logging: argparse.ArgumentParser(), logging.getLogger(), logging.basicConfig()
+• os.path: os.path.join(), os.path.exists(), os.path.splitext(), os.path.abspath()

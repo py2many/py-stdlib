@@ -1,4 +1,4 @@
-"""End-to-end verification tests for all 101 APIs in top100.txt,
+"""End-to-end verification tests for all 201 APIs in top100.txt + next100.txt,
 Static Python arrow-lambda / dependent-type artifacts, and unified Rust FFI."""
 
 from __future__ import annotations
@@ -9,24 +9,52 @@ from pathlib import Path
 import pytest
 
 from stdlib import (
+    argparse,
+    base64,
+    binascii,
+    bisect,
     builtins,
     collections,
+    configparser,
     copy,
     csv,
     datetime,
+    decimal,
+    difflib,
+    fnmatch,
+    fractions,
     functools,
+    glob,
     hashlib,
+    heapq,
+    hmac,
+    io,
+    ipaddress,
     itertools,
     json,
+    logging,
     math,
+    operator,
     os as stdlib_os,
     pathlib,
     random,
     re as stdlib_re,
+    secrets,
+    shlex,
     shutil,
+    statistics,
+    string,
+    struct,
     subprocess,
+    tempfile,
+    textwrap,
     time,
+    tomllib,
+    urllib,
+    uuid,
+    zlib,
 )
+from stdlib.urllib import parse as urllib_parse
 from stdlib._cffi_util import find_rust_library, load_rust_ffi
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,21 +63,33 @@ LEAN_DIR = ROOT / "lean"
 RUST_GEN_DIR = ROOT / "rust" / "src" / "gen"
 
 EXPECTED_SPY_MODULES = [
+    "algo_mod",
+    "base64_mod",
     "builtins_chars",
     "builtins_math",
     "builtins_parse",
     "builtins_seq",
+    "cli_log_mod",
     "collections_mod",
+    "config_mod",
+    "crypto_ext_mod",
     "csv_mod",
     "datetime_mod",
+    "difflib_mod",
     "functools_mod",
     "hashlib_mod",
     "itertools_mod",
     "json_mod",
+    "math_ext_mod",
     "math_mod",
+    "net_parse_mod",
     "path_ops",
     "random_mod",
     "re_mod",
+    "stats_mod",
+    "struct_mod",
+    "text_ops_mod",
+    "zlib_mod",
 ]
 
 # All 101 APIs listed in top100.txt mapped to (module_or_class, attr_name)
@@ -163,9 +203,128 @@ TOP100_APIS = [
 ]
 
 
+# All 100 APIs listed in next100.txt mapped to (module_or_class, attr_name)
+NEXT100_APIS = [
+    # Binary encoding, hashing, crypto & IDs (20)
+    (base64, "b64encode"),
+    (base64, "b64decode"),
+    (base64, "urlsafe_b64encode"),
+    (base64, "urlsafe_b64decode"),
+    (base64, "b32encode"),
+    (base64, "b32decode"),
+    (binascii, "hexlify"),
+    (binascii, "unhexlify"),
+    (binascii, "crc32"),
+    (binascii, "adler32"),
+    (hashlib, "md5"),
+    (hashlib, "sha1"),
+    (hashlib, "sha512"),
+    (hmac, "new"),
+    (hmac, "compare_digest"),
+    (secrets, "token_bytes"),
+    (secrets, "token_hex"),
+    (uuid, "UUID"),
+    (uuid, "uuid4"),
+    (uuid, "uuid5"),
+    # Algorithms, data structures & binary packing (16)
+    (bisect, "bisect_left"),
+    (bisect, "bisect_right"),
+    (bisect, "insort_left"),
+    (bisect, "insort_right"),
+    (heapq, "heappush"),
+    (heapq, "heappop"),
+    (heapq, "heapify"),
+    (heapq, "nlargest"),
+    (heapq, "nsmallest"),
+    (struct, "pack"),
+    (struct, "unpack"),
+    (struct, "calcsize"),
+    (operator, "itemgetter"),
+    (operator, "attrgetter"),
+    (operator, "methodcaller"),
+    (operator, "add"),
+    # Math extended, statistics & exact numbers (16)
+    (math, "gcd"),
+    (math, "lcm"),
+    (math, "comb"),
+    (math, "perm"),
+    (math, "factorial"),
+    (math, "log"),
+    (math, "exp"),
+    (math, "isnan"),
+    (math, "isinf"),
+    (statistics, "mean"),
+    (statistics, "median"),
+    (statistics, "stdev"),
+    (statistics, "variance"),
+    (statistics, "mode"),
+    (fractions, "Fraction"),
+    (decimal, "Decimal"),
+    # Text processing, diffing & pattern matching (15)
+    (textwrap, "wrap"),
+    (textwrap, "fill"),
+    (textwrap, "dedent"),
+    (textwrap, "indent"),
+    (textwrap, "shorten"),
+    (difflib, "SequenceMatcher"),
+    (difflib, "unified_diff"),
+    (difflib, "get_close_matches"),
+    (fnmatch, "fnmatch"),
+    (fnmatch, "fnmatchcase"),
+    (fnmatch, "filter"),
+    (string, "Template"),
+    (string, "capwords"),
+    (shlex, "split"),
+    (shlex, "quote"),
+    # Web, networking, config & serialization (16)
+    (urllib_parse, "urlparse"),
+    (urllib_parse, "urlunparse"),
+    (urllib_parse, "urljoin"),
+    (urllib_parse, "quote"),
+    (urllib_parse, "unquote"),
+    (urllib_parse, "urlencode"),
+    (urllib_parse, "parse_qs"),
+    (ipaddress, "ip_address"),
+    (ipaddress, "ip_network"),
+    (ipaddress, "IPv4Address"),
+    (ipaddress, "IPv4Network"),
+    (tomllib, "loads"),
+    (tomllib, "load"),
+    (configparser, "ConfigParser"),
+    (csv, "writer"),
+    (csv, "DictWriter"),
+    # Compression, filesystem, I/O, CLI & logging (17)
+    (zlib, "compress"),
+    (zlib, "decompress"),
+    (glob, "glob"),
+    (glob, "iglob"),
+    (tempfile, "NamedTemporaryFile"),
+    (tempfile, "TemporaryDirectory"),
+    (tempfile, "mkstemp"),
+    (tempfile, "gettempdir"),
+    (io, "StringIO"),
+    (io, "BytesIO"),
+    (argparse, "ArgumentParser"),
+    (logging, "getLogger"),
+    (logging, "basicConfig"),
+    (stdlib_os.path, "join"),
+    (stdlib_os.path, "exists"),
+    (stdlib_os.path, "splitext"),
+    (stdlib_os.path, "abspath"),
+]
+
+
 def test_top100_complete_api_coverage():
     assert len(TOP100_APIS) == 101
     for owner, name in TOP100_APIS:
+        assert hasattr(owner, name), f"Missing API: {owner}.{name}"
+        assert callable(getattr(owner, name)), f"Not callable: {owner}.{name}"
+
+
+def test_next100_complete_api_coverage():
+    assert len(NEXT100_APIS) == 100
+    assert hasattr(urllib, "parse")
+    for owner, name in NEXT100_APIS:
         assert hasattr(owner, name), f"Missing API: {owner}.{name}"
         assert callable(getattr(owner, name)), f"Not callable: {owner}.{name}"
 

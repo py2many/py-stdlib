@@ -1,15 +1,27 @@
+pub mod algo_struct;
 pub mod builtins;
 pub mod common;
 pub mod containers_hash;
+pub mod encoding_crypto;
 pub mod formats;
+pub mod io_sys_zlib;
+pub mod math_stats;
 pub mod math_time_rand;
+pub mod net_config;
 pub mod os_fs_proc;
 pub mod re_ffi;
+pub mod text_diff;
 
+pub use algo_struct::*;
 pub use builtins::*;
 pub use common::*;
 pub use containers_hash::*;
+pub use encoding_crypto::*;
 pub use formats::*;
+pub use io_sys_zlib::*;
+pub use math_stats::*;
 pub use math_time_rand::*;
+pub use net_config::*;
 pub use os_fs_proc::*;
 pub use re_ffi::*;
+pub use text_diff::*;

@@ -19,6 +19,14 @@ _CDEF = """
     ByteBuf py_os_rename(const uint8_t* src_ptr, size_t src_len, const uint8_t* dst_ptr, size_t dst_len);
     ByteBuf py_os_chdir(const uint8_t* ptr, size_t len);
     ByteBuf py_os_getcwd(void);
+
+    ByteBuf py_os_abspath(const uint8_t* ptr, size_t len);
+    int64_t py_path_splitext_idx(const uint8_t* ptr, size_t len);
+    ByteBuf py_path_normalize(const uint8_t* ptr, size_t len);
+    ByteBuf py_path_join(const uint8_t* a_ptr, size_t a_len, const uint8_t* b_ptr, size_t b_len);
+    int py_path_exists(const uint8_t* ptr, size_t len);
+    int py_path_is_file(const uint8_t* ptr, size_t len);
+    int py_path_is_dir(const uint8_t* ptr, size_t len);
 """
 
 _ffi, _lib = load_rust_ffi(_CDEF)
@@ -29,6 +37,7 @@ S_IRWXG = 0o070
 S_IRWXO = 0o007
 
 PathLike = Union[str, pathlib.Path]
+sep = "/"
 
 
 def _fspath_str(p) -> str:
@@ -40,6 +49,153 @@ def _fspath_str(p) -> str:
             return res.decode("utf-8")
         return res
     return str(p)
+
+
+def _fspath_raw(p) -> Union[str, bytes]:
+    if isinstance(p, (str, bytes)):
+        return p
+    if hasattr(p, "__fspath__"):
+        return p.__fspath__()
+    return str(p)
+
+
+class _OSPath:
+    """POSIX `os.path` submodule backed by verified Static Python + Rust FFI."""
+
+    sep = "/"
+    altsep = None
+    extsep = "."
+    pathsep = ":"
+    curdir = "."
+    pardir = ".."
+
+    def isabs(self, s: Union[str, bytes, pathlib.Path]) -> bool:
+        raw = _fspath_raw(s)
+        if isinstance(raw, bytes):
+            return raw.startswith(b"/")
+        return raw.startswith("/")
+
+    def join(
+        self, a: Union[str, bytes, pathlib.Path], *p: Union[str, bytes, pathlib.Path]
+    ) -> Union[str, bytes]:
+        ra = _fspath_raw(a)
+        is_bytes = isinstance(ra, bytes)
+        cur_b = ra if is_bytes else ra.encode("utf-8")
+        for part in p:
+            rp = _fspath_raw(part)
+            pb = rp if isinstance(rp, bytes) else rp.encode("utf-8")
+            if pb.startswith(b"/"):
+                cur_b = pb
+            elif not cur_b or cur_b.endswith(b"/"):
+                cur_b = cur_b + pb
+            elif not pb:
+                cur_b = cur_b + b"/"
+            else:
+                out, _ = take_buf(
+                    _ffi, _lib, _lib.py_path_join(cur_b, len(cur_b), pb, len(pb))
+                )
+                cur_b = out
+        if is_bytes:
+            return cur_b
+        return cur_b.decode("utf-8", errors="surrogateescape")
+
+    def split(
+        self, p: Union[str, bytes, pathlib.Path]
+    ) -> Tuple[Union[str, bytes], Union[str, bytes]]:
+        rp = _fspath_raw(p)
+        sep_val = b"/" if isinstance(rp, bytes) else "/"
+        i = rp.rfind(sep_val) + 1
+        head, tail = rp[:i], rp[i:]
+        if head and head != sep_val * len(head):
+            head = head.rstrip(sep_val)
+        return head, tail
+
+    def dirname(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
+        rp = _fspath_raw(p)
+        sep_val = b"/" if isinstance(rp, bytes) else "/"
+        i = rp.rfind(sep_val) + 1
+        head = rp[:i]
+        if head and head != sep_val * len(head):
+            head = head.rstrip(sep_val)
+        return head
+
+    def basename(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
+        rp = _fspath_raw(p)
+        sep_val = b"/" if isinstance(rp, bytes) else "/"
+        i = rp.rfind(sep_val) + 1
+        return rp[i:]
+
+    def splitext(
+        self, p: Union[str, bytes, pathlib.Path]
+    ) -> Tuple[Union[str, bytes], Union[str, bytes]]:
+        rp = _fspath_raw(p)
+        if isinstance(rp, bytes):
+            idx = int(_lib.py_path_splitext_idx(rp, len(rp)))
+            return rp[:idx], rp[idx:]
+        pb = rp.encode("utf-8", errors="surrogateescape")
+        idx = int(_lib.py_path_splitext_idx(pb, len(pb)))
+        root = pb[:idx].decode("utf-8", errors="surrogateescape")
+        ext = pb[idx:].decode("utf-8", errors="surrogateescape")
+        return root, ext
+
+    def normpath(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
+        rp = _fspath_raw(p)
+        is_bytes = isinstance(rp, bytes)
+        pb = rp if is_bytes else rp.encode("utf-8", errors="surrogateescape")
+        if not pb:
+            return b"." if is_bytes else "."
+        initial_slashes = 0
+        if pb.startswith(b"/"):
+            initial_slashes = (
+                2 if (pb.startswith(b"//") and not pb.startswith(b"///")) else 1
+            )
+        out, _ = take_buf(_ffi, _lib, _lib.py_path_normalize(pb, len(pb)))
+        if initial_slashes == 2 and out.startswith(b"/") and not out.startswith(b"//"):
+            out = b"/" + out
+        if is_bytes:
+            return out
+        return out.decode("utf-8", errors="surrogateescape")
+
+    def abspath(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
+        rp = _fspath_raw(p)
+        is_bytes = isinstance(rp, bytes)
+        pb = rp if is_bytes else rp.encode("utf-8", errors="surrogateescape")
+        out, err = take_buf(_ffi, _lib, _lib.py_os_abspath(pb, len(pb)))
+        if err != 0:
+            _check_err(err, out.decode("utf-8", errors="replace"))
+        if is_bytes:
+            return out
+        return out.decode("utf-8", errors="surrogateescape")
+
+    def exists(self, p: Union[str, bytes, pathlib.Path]) -> bool:
+        rp = _fspath_raw(p)
+        pb = (
+            rp
+            if isinstance(rp, bytes)
+            else rp.encode("utf-8", errors="surrogateescape")
+        )
+        return bool(_lib.py_path_exists(pb, len(pb)))
+
+    def isfile(self, p: Union[str, bytes, pathlib.Path]) -> bool:
+        rp = _fspath_raw(p)
+        pb = (
+            rp
+            if isinstance(rp, bytes)
+            else rp.encode("utf-8", errors="surrogateescape")
+        )
+        return bool(_lib.py_path_is_file(pb, len(pb)))
+
+    def isdir(self, p: Union[str, bytes, pathlib.Path]) -> bool:
+        rp = _fspath_raw(p)
+        pb = (
+            rp
+            if isinstance(rp, bytes)
+            else rp.encode("utf-8", errors="surrogateescape")
+        )
+        return bool(_lib.py_path_is_dir(pb, len(pb)))
+
+
+path = _OSPath()
 
 
 def _decode_byte_list(data: bytes) -> List[bytes]:
@@ -56,10 +212,10 @@ def _decode_byte_list(data: bytes) -> List[bytes]:
     return out
 
 
-def _check_err(err: int, msg: str, path: str = "") -> None:
+def _check_err(err: int, msg: str, p: str = "") -> None:
     if err != 0:
-        if path:
-            raise OSError(err, msg, path)
+        if p:
+            raise OSError(err, msg, p)
         raise OSError(err, msg)
 
 
@@ -185,6 +341,8 @@ __all__ = [
     "S_IRWXU",
     "S_IRWXG",
     "S_IRWXO",
+    "sep",
+    "path",
     "getenv",
     "mkdir",
     "makedirs",

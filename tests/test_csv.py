@@ -778,3 +778,46 @@ class TestCSVDictReaderWriter:
         w_ignore = csv.DictWriter(buf, fieldnames=["a"], extrasaction="ignore")
         w_ignore.writerow({"a": 1, "b": 2})
         assert buf.getvalue() == "1\r\n"
+
+    def test_writer_differential_all_quoting_modes(self):
+        import csv as py_csv
+
+        rows = [
+            ["plain", 42, 3.5, None, "str"],
+            ["has,comma", 'has"quote', "has\nnewline", "has\\backslash"],
+        ]
+        configs = [
+            {"quoting": csv.QUOTE_MINIMAL},
+            {"quoting": csv.QUOTE_ALL},
+            {"quoting": csv.QUOTE_NONNUMERIC},
+            {"quoting": csv.QUOTE_NONE, "escapechar": "\\"},
+            {"quoting": csv.QUOTE_ALL, "doublequote": False, "escapechar": "\\"},
+            {"delimiter": ";", "lineterminator": "\n"},
+            {"dialect": "unix"},
+        ]
+        for cfg in configs:
+            sbuf, pbuf = io.StringIO(), io.StringIO()
+            sw = csv.writer(sbuf, **cfg)
+            pw = py_csv.writer(pbuf, **cfg)
+            for row in rows:
+                sn = sw.writerow(row)
+                pn = pw.writerow(row)
+                assert sn == pn
+            assert sbuf.getvalue() == pbuf.getvalue()
+
+    def test_dictwriter_differential(self):
+        import csv as py_csv
+
+        fieldnames = ["name", "score", "note"]
+        data = [
+            {"name": "Alice", "score": 100, "note": "a,b"},
+            {"name": "Bob", "note": 'says "hi"'},
+        ]
+        sbuf, pbuf = io.StringIO(), io.StringIO()
+        sw = csv.DictWriter(sbuf, fieldnames=fieldnames, restval="N/A")
+        pw = py_csv.DictWriter(pbuf, fieldnames=fieldnames, restval="N/A")
+        sw.writeheader()
+        pw.writeheader()
+        sw.writerows(data)
+        pw.writerows(data)
+        assert sbuf.getvalue() == pbuf.getvalue()
