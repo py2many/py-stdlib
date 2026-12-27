@@ -132,6 +132,9 @@ def _parse_v6_str(ip_str: str) -> Tuple[int, Optional[str]]:
 
 
 def _format_v6(ip_int: int) -> str:
+    # RFC 5952 section 5: IPv4-mapped IPv6 addresses (::ffff:a.b.c.d)
+    if (ip_int >> 32) == 0xFFFF:
+        return f"::ffff:{_format_v4(ip_int & 0xFFFFFFFF)}"
     hextets = [f"{(ip_int >> (16 * (7 - i))) & 0xFFFF:x}" for i in range(8)]
     # Find longest run of '0' of length >= 2 (leftmost wins ties per RFC 5952)
     best_start = -1
