@@ -62,6 +62,7 @@ def test_hierarchy_and_propagation():
     parent.propagate = False
 
     assert child.parent is st_log.getLogger("app.mod")
+    assert child.parent is not None
     assert child.parent.parent is parent
     assert child.getEffectiveLevel() == st_log.INFO
 

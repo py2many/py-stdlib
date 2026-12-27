@@ -844,6 +844,8 @@ def ip_address(
     address: Union[int, str, bytes, IPv4Address, IPv6Address]
 ) -> Union[IPv4Address, IPv6Address]:
     """Take an IP string/int/bytes and return an object of the correct type."""
+    if isinstance(address, (IPv4Address, IPv6Address)):
+        return address
     try:
         return IPv4Address(address)
     except (AddressValueError, NetmaskValueError):
@@ -856,7 +858,7 @@ def ip_address(
 
 
 def ip_network(
-    address: Union[int, str, bytes, IPv4Address, IPv6Address, Tuple[Any, Any]],
+    address: Any,
     strict: bool = True,
 ) -> Union[IPv4Network, IPv6Network]:
     """Take an IP string/int/bytes and return an object of the correct type."""

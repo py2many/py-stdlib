@@ -340,7 +340,7 @@ class Fraction(_numbers.Rational):
             return other // float(self)
         return NotImplemented
 
-    def __mod__(self, other: Any):
+    def __mod__(self, other: Any) -> Any:
         if isinstance(other, Fraction):
             q = self // other
             return self - q * other
@@ -433,7 +433,7 @@ class Fraction(_numbers.Rational):
     def __ceil__(self) -> int:
         return -((-self._numerator) // self._denominator)
 
-    def __round__(self, ndigits: int | None = None):
+    def __round__(self, ndigits: int | None = None) -> Any:  # type: ignore[override]
         if ndigits is None:
             floor_v, rem = divmod(self._numerator, self._denominator)
             if rem * 2 < self._denominator:
@@ -505,7 +505,7 @@ class Fraction(_numbers.Rational):
     def __ge__(self, other: Any):
         return self._richcmp(other, _operator.ge)
 
-    def __hash__(self) -> int:
+    def __hash__(self) -> int:  # type: ignore[override]
         dinv = pow(self._denominator, _HASH_MODULUS - 2, _HASH_MODULUS)
         if not dinv:
             hash_ = _HASH_INF

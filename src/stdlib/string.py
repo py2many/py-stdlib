@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re as _re
 from collections import ChainMap as _ChainMap
-from typing import Any, Mapping, Optional
+from typing import Any, ClassVar, Mapping, Optional, cast
 
 from ._cffi_util import load_rust_ffi, take_str
 
@@ -54,8 +54,7 @@ def capwords(s: str, sep: Optional[str] = None) -> str:
     return (sep or " ").join(x.capitalize() for x in s.split(sep))
 
 
-class _TemplateMetaclass(type):
-    pattern = r"""
+_TEMPLATE_PATTERN_TMPL: str = r"""
     %(delim)s(?:
       (?P<escaped>%(delim)s)  |   # Escape sequence of two delimiters
       (?P<named>%(id)s)       |   # delimiter and a Python identifier
@@ -64,22 +63,28 @@ class _TemplateMetaclass(type):
     )
     """
 
+
+class _TemplateMetaclass(type):
+    pattern: Any = _TEMPLATE_PATTERN_TMPL
+
     def __init__(cls, name, bases, dct):
         super().__init__(name, bases, dct)
+        cls_any: Any = cls
         if "pattern" in dct:
-            pattern = cls.pattern
+            pattern = cls_any.pattern
         else:
-            pattern = _TemplateMetaclass.pattern % {
-                "delim": _re.escape(cls.delimiter),
-                "id": cls.idpattern,
-                "bid": cls.braceidpattern or cls.idpattern,
+            pattern = _TEMPLATE_PATTERN_TMPL % {
+                "delim": _re.escape(cls_any.delimiter),
+                "id": cls_any.idpattern,
+                "bid": cls_any.braceidpattern or cls_any.idpattern,
             }
-        cls.pattern = _re.compile(pattern, cls.flags | _re.VERBOSE)
+        cls_any.pattern = _re.compile(pattern, cls_any.flags | _re.VERBOSE)
 
 
 class Template(metaclass=_TemplateMetaclass):
     """A string class for supporting $-substitutions."""
 
+    pattern: ClassVar[_re.Pattern[str]]
     delimiter = "$"
     # r'[a-z]' matches to non-ASCII letters when used with IGNORECASE unless (?a:)
     idpattern = r"(?a:[_a-z][_a-z0-9]*)"
@@ -206,7 +211,7 @@ class Template(metaclass=_TemplateMetaclass):
         if mapping is _SENTINEL_DICT:
             mapping = kws
         elif kws:
-            mapping = _ChainMap(kws, mapping)
+            mapping = _ChainMap(kws, cast(Any, mapping))
         if self._is_default_syntax():
             return self._subst_fast(mapping, safe=False)
 
@@ -228,7 +233,7 @@ class Template(metaclass=_TemplateMetaclass):
         if mapping is _SENTINEL_DICT:
             mapping = kws
         elif kws:
-            mapping = _ChainMap(kws, mapping)
+            mapping = _ChainMap(kws, cast(Any, mapping))
         if self._is_default_syntax():
             return self._subst_fast(mapping, safe=True)
 

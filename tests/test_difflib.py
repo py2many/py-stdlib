@@ -43,12 +43,12 @@ def test_sequence_matcher_set_seqs_and_subrange():
     )
     assert ms.ratio() == pytest.approx(ps.ratio())
 
-    ms.set_seqs(b"abcdef", b"zbcdey")
-    ps.set_seqs(b"abcdef", b"zbcdey")
-    assert [tuple(m) for m in ms.get_matching_blocks()] == [
-        tuple(m) for m in ps.get_matching_blocks()
+    ms_b = my_difflib.SequenceMatcher(None, b"abcdef", b"zbcdey")
+    ps_b = py_difflib.SequenceMatcher(None, b"abcdef", b"zbcdey")
+    assert [tuple(m) for m in ms_b.get_matching_blocks()] == [
+        tuple(m) for m in ps_b.get_matching_blocks()
     ]
-    assert ms.ratio() == pytest.approx(ps.ratio())
+    assert ms_b.ratio() == pytest.approx(ps_b.ratio())
 
 
 def test_sequence_matcher_ints_and_generic_with_junk():

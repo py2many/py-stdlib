@@ -103,26 +103,38 @@ class _OSPath:
         self, p: Union[str, bytes, pathlib.Path]
     ) -> Tuple[Union[str, bytes], Union[str, bytes]]:
         rp = _fspath_raw(p)
-        sep_val = b"/" if isinstance(rp, bytes) else "/"
-        i = rp.rfind(sep_val) + 1
+        if isinstance(rp, bytes):
+            i = rp.rfind(b"/") + 1
+            head_b, tail_b = rp[:i], rp[i:]
+            if head_b and head_b != b"/" * len(head_b):
+                head_b = head_b.rstrip(b"/")
+            return head_b, tail_b
+        i = rp.rfind("/") + 1
         head, tail = rp[:i], rp[i:]
-        if head and head != sep_val * len(head):
-            head = head.rstrip(sep_val)
+        if head and head != "/" * len(head):
+            head = head.rstrip("/")
         return head, tail
 
     def dirname(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
         rp = _fspath_raw(p)
-        sep_val = b"/" if isinstance(rp, bytes) else "/"
-        i = rp.rfind(sep_val) + 1
+        if isinstance(rp, bytes):
+            i = rp.rfind(b"/") + 1
+            head_b = rp[:i]
+            if head_b and head_b != b"/" * len(head_b):
+                head_b = head_b.rstrip(b"/")
+            return head_b
+        i = rp.rfind("/") + 1
         head = rp[:i]
-        if head and head != sep_val * len(head):
-            head = head.rstrip(sep_val)
+        if head and head != "/" * len(head):
+            head = head.rstrip("/")
         return head
 
     def basename(self, p: Union[str, bytes, pathlib.Path]) -> Union[str, bytes]:
         rp = _fspath_raw(p)
-        sep_val = b"/" if isinstance(rp, bytes) else "/"
-        i = rp.rfind(sep_val) + 1
+        if isinstance(rp, bytes):
+            i = rp.rfind(b"/") + 1
+            return rp[i:]
+        i = rp.rfind("/") + 1
         return rp[i:]
 
     def splitext(

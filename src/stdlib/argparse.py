@@ -5,7 +5,17 @@ from __future__ import annotations
 import os as _os
 import re
 import sys
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 from ._cffi_util import load_rust_ffi
 
@@ -60,6 +70,10 @@ class Namespace:
     def __repr__(self) -> str:
         items = ", ".join(f"{k}={v!r}" for k, v in sorted(vars(self).items()))
         return f"Namespace({items})"
+
+    if TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> Any: ...
 
 
 class _Action:

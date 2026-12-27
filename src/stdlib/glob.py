@@ -5,7 +5,7 @@ from __future__ import annotations
 import os as _os
 import re
 import struct
-from typing import Iterator, List, Optional, Union
+from typing import Iterator, List, Optional, Union, cast
 
 from ._cffi_util import load_rust_ffi, take_buf
 
@@ -89,8 +89,10 @@ def _search(
         return []
     items = _decode_byte_list(data)
     if is_bytes:
-        return items
-    return [b.decode("utf-8", errors="surrogateescape") for b in items]
+        return cast(List[PathStr], items)
+    return cast(
+        List[PathStr], [b.decode("utf-8", errors="surrogateescape") for b in items]
+    )
 
 
 def glob(

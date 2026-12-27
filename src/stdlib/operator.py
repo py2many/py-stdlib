@@ -56,17 +56,18 @@ class itemgetter:
         if not items:
             self._items: Tuple[Any, ...] = (item,)
 
-            def func(obj: Any) -> Any:
+            def _single(obj: Any) -> Any:
                 return obj[item]
 
+            self._call: Callable[[Any], Any] = _single
         else:
             all_items = (item,) + items
             self._items = all_items
 
-            def func(obj: Any) -> Tuple[Any, ...]:
+            def _multi(obj: Any) -> Tuple[Any, ...]:
                 return tuple(obj[i] for i in all_items)
 
-        self._call: Callable[[Any], Any] = func
+            self._call = _multi
 
     def __call__(self, obj: Any) -> Any:
         return self._call(obj)
@@ -96,17 +97,18 @@ class attrgetter:
         if not attrs:
             self._attrs: Tuple[str, ...] = (attr,)
 
-            def func(obj: Any) -> Any:
+            def _single(obj: Any) -> Any:
                 return _resolve_attr(obj, attr)
 
+            self._call: Callable[[Any], Any] = _single
         else:
             all_attrs = (attr,) + attrs
             self._attrs = all_attrs
 
-            def func(obj: Any) -> Tuple[Any, ...]:
+            def _multi(obj: Any) -> Tuple[Any, ...]:
                 return tuple(_resolve_attr(obj, a) for a in all_attrs)
 
-        self._call: Callable[[Any], Any] = func
+            self._call = _multi
 
     def __call__(self, obj: Any) -> Any:
         return self._call(obj)

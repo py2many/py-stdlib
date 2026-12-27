@@ -266,11 +266,15 @@ def indent(
     """Adds 'prefix' to the beginning of selected lines in 'text'."""
     if predicate is None:
 
-        def predicate(line: str) -> bool:
+        def _default_pred(line: str) -> bool:
             return bool(line.strip())
+
+        pred: Callable[[str], bool] = _default_pred
+    else:
+        pred = predicate
 
     def prefixed_lines():
         for line in text.splitlines(True):
-            yield prefix + line if predicate(line) else line
+            yield prefix + line if pred(line) else line
 
     return "".join(prefixed_lines())

@@ -170,7 +170,7 @@ def pvariance(data: Iterable[Any], mu: Any = None) -> Any:
     return _variance_dispatch(items, 0, mu)
 
 
-def stdev(data: Iterable[Any], xbar: Any = None) -> float:
+def stdev(data: Iterable[Any], xbar: Any = None) -> Any:
     items = list(data)
     if len(items) < 2:
         raise StatisticsError("stdev requires at least two data points")
@@ -186,7 +186,7 @@ def stdev(data: Iterable[Any], xbar: Any = None) -> float:
     return v.sqrt() if isinstance(v, _Decimal) else _math.sqrt(float(v))
 
 
-def pstdev(data: Iterable[Any], mu: Any = None) -> float:
+def pstdev(data: Iterable[Any], mu: Any = None) -> Any:
     items = list(data)
     if len(items) < 1:
         raise StatisticsError("pstdev requires at least one data point")

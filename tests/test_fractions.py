@@ -78,10 +78,12 @@ def test_arithmetic_differential():
         if b != 0:
             q = a / b
             rq = ra / rb
+            assert isinstance(q, Fraction)
             assert (q.numerator, q.denominator) == (rq.numerator, rq.denominator)
             assert (a // b) == (ra // rb)
             rm = a % b
             rrm = ra % rb
+            assert isinstance(rm, Fraction)
             assert (rm.numerator, rm.denominator) == (rrm.numerator, rrm.denominator)
 
     assert Fraction(2, 3) ** 3 == Fraction(8, 27)

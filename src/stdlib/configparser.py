@@ -434,7 +434,7 @@ class ConfigParser(MutableMapping):
                     d[self.optionxform(k)] = v
         return d
 
-    def get(
+    def get(  # type: ignore[override]
         self,
         section: str,
         option: str,
@@ -637,9 +637,8 @@ class ConfigParser(MutableMapping):
         self._read(string.splitlines(keepends=True), source)
 
     def read_file(self, f: Iterable[str], source: Optional[str] = None) -> None:
-        if source is None:
-            source = getattr(f, "name", "<???>")
-        self._read(f, source)
+        src = str(getattr(f, "name", "<???>")) if source is None else source
+        self._read(f, src)
 
     def read(
         self,
@@ -767,7 +766,7 @@ class ConfigParser(MutableMapping):
             indent_level = first_non_ws
             mo = self._SECT_TMPL.match(value)
             if mo:
-                sectname = mo.group("header")
+                sectname = str(mo.group("header"))
                 if sectname in self._sections:
                     if self._strict and sectname in elements_added:
                         raise DuplicateSectionError(sectname, fpname, lineno)
@@ -776,8 +775,9 @@ class ConfigParser(MutableMapping):
                 elif sectname == self.default_section:
                     cursect = self._defaults
                 else:
-                    cursect = self._dict()
-                    self._sections[sectname] = cursect
+                    new_sect: Dict[str, Any] = self._dict()
+                    cursect = new_sect
+                    self._sections[sectname] = new_sect
                     self._proxies[sectname] = SectionProxy(self, sectname)
                     elements_added.add(sectname)
                 optname = None
