@@ -151,10 +151,11 @@ def test_ipv6_address_differential(addr):
     assert isinstance(got, s_ip.IPv6Address)
     if addr.startswith("::ffff:"):
         assert str(got) == addr
+        assert got.exploded == f"0000:0000:0000:0000:0000:ffff:{addr[7:]}"
     else:
         assert str(got) == str(exp)
+        assert got.exploded == exp.exploded
     assert int(got) == int(exp)
-    assert got.exploded == exp.exploded
     assert got.packed == exp.packed
     assert got.is_private == exp.is_private
     assert got.is_loopback == exp.is_loopback

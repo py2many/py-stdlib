@@ -643,9 +643,12 @@ class IPv6Address:
 
     @property
     def exploded(self) -> str:
-        base = ":".join(
-            f"{(self._ip >> (16 * (7 - i))) & 0xFFFF:04x}" for i in range(8)
-        )
+        if (self._ip >> 32) == 0xFFFF:
+            base = f"0000:0000:0000:0000:0000:ffff:{_format_v4(self._ip & 0xFFFFFFFF)}"
+        else:
+            base = ":".join(
+                f"{(self._ip >> (16 * (7 - i))) & 0xFFFF:04x}" for i in range(8)
+            )
         return f"{base}%{self._scope_id}" if self._scope_id else base
 
     @property
